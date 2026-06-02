@@ -35,10 +35,13 @@ dependencies:
   # In-app Routing
   go_router: ^14.2.7
 
-  # WiFi Scanning (for later)
+  # WiFi Scanning
   wifi_scan: ^0.4.1+2
   permission_handler: ^11.3.1
   geolocator: ^14.0.2
+
+  # IMU sensors for PDR (step detection + heading)
+  sensors_plus: ^4.0.0
 
 dev_dependencies:
   flutter_test:

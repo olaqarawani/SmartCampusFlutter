@@ -1,7 +1,7 @@
 class AppConstants {
   AppConstants._();
 
-  static const String baseUrl = 'http://192.168.1.102:8000';
+  static const String baseUrl = 'http://172.19.27.234:8000';
   // University
   static const String universityName = 'Birzeit University';
   static const String buildingName = 'IT Building';

@@ -29,6 +29,9 @@ class LocalizationResult {
   final List<String> group; // مجموعة الـ confusion (لو موجودة)
   final int matchedWaps;
   final int totalBssids;
+  // Pixel coordinates of the nearest corridor node — for accurate marker placement
+  final double? sourcePx;
+  final double? sourcePy;
 
   LocalizationResult({
     required this.success,
@@ -43,6 +46,8 @@ class LocalizationResult {
     this.group = const [],
     this.matchedWaps = 0,
     this.totalBssids = 0,
+    this.sourcePx,
+    this.sourcePy,
   });
 
   factory LocalizationResult.fromJson(Map<String, dynamic> j) {
@@ -59,6 +64,8 @@ class LocalizationResult {
       group: (j['group'] as List? ?? []).map((e) => e.toString()).toList(),
       matchedWaps: (j['matched_waps'] as num?)?.toInt() ?? 0,
       totalBssids: (j['total_bssids'] as num?)?.toInt() ?? 0,
+      sourcePx: (j['source_px'] as num?)?.toDouble(),
+      sourcePy: (j['source_py'] as num?)?.toDouble(),
     );
   }
 }
@@ -72,6 +79,11 @@ class WifiLocalizationService {
   late final Dio _dio;
   bool _permissionGranted = false;
   String _sessionId = DateTime.now().millisecondsSinceEpoch.toString();
+  DateTime? _lastScanStartedAt;
+  static const Duration _minFreshScanGap = Duration(seconds: 4);
+
+  // ── FreshScanGate: detects when Android returns cached scan results ──
+  String? _lastScanSignature;
 
   WifiLocalizationService._internal() {
     _dio = Dio(BaseOptions(
@@ -85,10 +97,41 @@ class WifiLocalizationService {
     ));
   }
 
+  // ═══════════════════════════════════════════════════
+  // FreshScanGate
+  // ═══════════════════════════════════════════════════
+
+  /// Fingerprints a scan result using the top-10 BSSIDs + RSSI rounded to 2 dBm.
+  String _computeSignature(Map<String, double> readings) {
+    final sorted = readings.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return sorted
+        .take(10)
+        .map((e) => '${e.key}:${(e.value / 2).round() * 2}')
+        .join(',');
+  }
+
+  /// Returns true (and stores the new signature) if these readings differ from
+  /// the last call — i.e., Android returned a genuinely new scan.
+  /// Returns false when the OS recycled cached results.
+  bool checkAndUpdateFreshness(Map<String, double> readings) {
+    if (readings.isEmpty) return false;
+    final sig = _computeSignature(readings);
+    if (sig == _lastScanSignature) return false;
+    _lastScanSignature = sig;
+    return true;
+  }
+
+  /// Clears the stored signature so the next scan is always treated as fresh.
+  /// Call this before a forced one-shot scan (e.g. refresh button, new session).
+  void resetFreshnessGate() {
+    _lastScanSignature = null;
+  }
+
   /// يبدأ session جديد (يمسح SmartDecider history في الـ backend)
-  void newSession() {
+  Future<void> newSession() async {
     _sessionId = DateTime.now().millisecondsSinceEpoch.toString();
-    _resetBackendSession();
+    await _resetBackendSession();
   }
 
   Future<void> _resetBackendSession() async {
@@ -145,11 +188,27 @@ class WifiLocalizationService {
       if (!ok) throw Exception('WiFi permission denied');
     }
 
-    try {
-      await WiFiScan.instance.startScan();
-      await Future.delayed(const Duration(milliseconds: 500));
-    } catch (e) {
-      debugPrint('[WiFi] startScan exception (ignored): $e');
+    final lastScan = _lastScanStartedAt;
+    if (lastScan != null) {
+      final elapsed = DateTime.now().difference(lastScan);
+      if (elapsed < _minFreshScanGap) {
+        await Future.delayed(_minFreshScanGap - elapsed);
+      }
+    }
+
+    final canStart = await WiFiScan.instance.canStartScan();
+    if (canStart == CanStartScan.yes) {
+      try {
+        _lastScanStartedAt = DateTime.now();
+        await WiFiScan.instance.startScan();
+        await Future.delayed(const Duration(milliseconds: 1500));
+      } catch (e) {
+        debugPrint('[WiFi] startScan exception: $e');
+      }
+    } else {
+      debugPrint(
+          '[WiFi] fresh scan not allowed: $canStart; using latest OS results');
+      await Future.delayed(const Duration(milliseconds: 300));
     }
 
     final canGet = await WiFiScan.instance.canGetScannedResults();
@@ -173,7 +232,9 @@ class WifiLocalizationService {
   // Send BSSID readings to server → localize
   // ═══════════════════════════════════════════════════
   Future<LocalizationResult> localizeBssid(
-      Map<String, double> bssidReadings) async {
+    Map<String, double> bssidReadings, {
+    bool useSmoothing = false,
+  }) async {
     if (bssidReadings.isEmpty) {
       throw Exception('No WiFi readings to send');
     }
@@ -184,6 +245,7 @@ class WifiLocalizationService {
         data: {
           'bssid_readings': bssidReadings,
           'session_id': _sessionId,
+          'use_smoothing': useSmoothing,
         },
       );
       return LocalizationResult.fromJson(response.data as Map<String, dynamic>);
@@ -201,11 +263,12 @@ class WifiLocalizationService {
   // ═══════════════════════════════════════════════════
   // Scan + Localize (الـ shortcut الرئيسي)
   // ═══════════════════════════════════════════════════
-  Future<LocalizationResult> scanAndLocalize() async {
+  Future<LocalizationResult> scanAndLocalize(
+      {bool useSmoothing = false}) async {
     final readings = await scan();
     if (readings.isEmpty) {
       throw Exception('No WiFi networks found nearby');
     }
-    return await localizeBssid(readings);
+    return await localizeBssid(readings, useSmoothing: useSmoothing);
   }
 }

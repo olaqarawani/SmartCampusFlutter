@@ -8,7 +8,7 @@ void main() {
     const ProviderScope(
       child: SmartCampusApp(),
     ),
-  );
+  ); 
 }
 
 class SmartCampusApp extends StatelessWidget {

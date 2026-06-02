@@ -73,6 +73,26 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
     }
   }
 
+  Future<void> _onRefreshLocationOnce() async {
+    final ok = await ref
+        .read(navigationProvider.notifier)
+        .refreshCurrentLocationOnce();
+    final state = ref.read(navigationProvider);
+    if (ok && state.liveFloor != null) {
+      setState(() => _displayedFloor = state.liveFloor!);
+      return;
+    }
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content:
+              Text('Failed to refresh location. Try again in a few seconds.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
   Future<void> _onPickManualLocation() async {
     final picked = await _showRoomPicker();
     if (picked != null) {
@@ -262,12 +282,23 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
           const SizedBox(height: 6),
           Row(
             children: [
-              const Icon(Icons.my_location,
-                  color: AppColors.accent, size: 16),
+              const Icon(Icons.my_location, color: AppColors.accent, size: 16),
               const SizedBox(width: 4),
               Expanded(child: _currentLocationText(state)),
-              const Icon(Icons.location_on,
-                  color: AppColors.error, size: 16),
+              IconButton(
+                tooltip: 'Refresh location once',
+                visualDensity: VisualDensity.compact,
+                icon: state.isScanning
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh,
+                        color: AppColors.accent, size: 18),
+                onPressed: state.isScanning ? null : _onRefreshLocationOnce,
+              ),
+              const Icon(Icons.location_on, color: AppColors.error, size: 16),
               const SizedBox(width: 4),
               Text(
                 widget.destination.roomNumber ?? widget.destination.name,
@@ -279,12 +310,34 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
               ),
             ],
           ),
-          if (state.error != null)
+          if (state.isRerouting)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.route, color: Colors.orange, size: 14),
+                    SizedBox(width: 4),
+                    Text(
+                      'Off route — recalculating...',
+                      style:
+                          TextStyle(color: Colors.orange, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (state.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
@@ -375,14 +428,14 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
       if (state.liveX == null) {
         return Text(
           state.scanStatus ?? 'Scanning...',
-          style: const TextStyle(
-              color: AppColors.textSecondary, fontSize: 12),
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
         );
       }
-      final smoothedIcon = state.liveSmoothed ? ' 🛡️' : '';
+      final smoothedIcon = state.liveSmoothed ? ' ✓' : '';
+      final stepsText = state.pdrSteps > 0 ? ' | 👟${state.pdrSteps}' : '';
       return Text(
         '${state.liveZone} (F${state.liveFloor}) '
-        '${((state.liveConfidence ?? 0) * 100).toInt()}%$smoothedIcon',
+        '${((state.liveConfidence ?? 0) * 100).toInt()}%$smoothedIcon$stepsText',
         style: const TextStyle(
           color: AppColors.textPrimary,
           fontWeight: FontWeight.w500,
@@ -396,8 +449,8 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
   // Floor tabs
   // ═══════════════════════════════════════════════════
   Widget _buildFloorTabs(NavigationState state) {
-    final floorsInRoute =
-        state.path!.path.map((p) => p.floor).toSet().toList()..sort();
+    final floorsInRoute = state.path!.path.map((p) => p.floor).toSet().toList()
+      ..sort();
     if (floorsInRoute.length < 2) return const SizedBox.shrink();
 
     return Container(
@@ -437,37 +490,30 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
     double? userX, userY;
     double? destX, destY;
 
-    // ─── Source marker: nearest corridor node (first path point on user's floor) ───
-    // When a pixel-accurate path exists, the first point on the user's starting floor
-    // is a corridor node — exactly where the marker should appear.
     final userFloor = state.currentFloor;
-    if (state.path != null &&
-        state.path!.path.isNotEmpty &&
-        userFloor == _displayedFloor) {
-      final firstOnFloor = state.path!.path
-          .where((p) => p.floor == _displayedFloor)
-          .toList();
-      if (firstOnFloor.isNotEmpty) {
-        userX = firstOnFloor.first.x;
-        userY = firstOnFloor.first.y;
-      }
-    }
-    // Fallback when no path yet: show at room door from RoomPixels
-    if (userX == null) {
-      if (state.userLocation != null &&
+    if (userFloor == _displayedFloor) {
+      if (state.markerPx != null) {
+        // PDR is running: show current walk position
+        userX = state.markerPx;
+        userY = state.markerPy;
+      } else if (state.path != null && state.path!.path.isNotEmpty) {
+        // Path exists but PDR not started yet: show path start (corridor node)
+        final firstOnFloor =
+            state.path!.path.where((p) => p.floor == _displayedFloor).toList();
+        if (firstOnFloor.isNotEmpty) {
+          userX = firstOnFloor.first.x;
+          userY = firstOnFloor.first.y;
+        }
+      } else if (state.userLocation != null &&
           state.userLocation!.floor == _displayedFloor) {
+        // Manual mode, no path: show room door
         final rn = state.userLocation!.roomNumber;
         if (rn != null) {
           final p = RoomPixels.get(_displayedFloor, rn);
-          if (p != null) { userX = p.$1; userY = p.$2; }
-        }
-      } else if (state.mode == NavigationMode.live &&
-          state.liveZone != null &&
-          state.liveFloor == _displayedFloor) {
-        final num = state.liveZone!.replaceAll(RegExp(r'[a-zA-Z_]'), '');
-        if (num.isNotEmpty) {
-          final p = RoomPixels.get(_displayedFloor, num);
-          if (p != null) { userX = p.$1; userY = p.$2; }
+          if (p != null) {
+            userX = p.$1;
+            userY = p.$2;
+          }
         }
       }
     }
@@ -585,8 +631,8 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.accent,
             foregroundColor: AppColors.white,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
         ),
       );
@@ -604,8 +650,8 @@ class _NavigationScreenState extends ConsumerState<NavigationScreen> {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.accent,
           foregroundColor: AppColors.white,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         ),
       ),
     );

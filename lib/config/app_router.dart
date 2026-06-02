@@ -20,6 +20,7 @@ import '../screens/events/admin/admin_events_screen.dart';
 import '../screens/events/admin/filtered_events_screen.dart';
 import '../screens/navigation/outdoor_navigation_screen.dart';
 import '../screens/profile/privacy_policy_screen.dart';
+import '../screens/diagnostics/diagnostics_hub.dart';
 
 class AppRouter {
   AppRouter._();
@@ -96,6 +97,10 @@ class AppRouter {
       GoRoute(
         path: '/privacy-policy',
         builder: (context, state) => const PrivacyPolicyScreen(),
+      ),
+      GoRoute(
+        path: '/diagnostics',
+        builder: (context, state) => const DiagnosticsHubScreen(),
       ),
 
       // Details

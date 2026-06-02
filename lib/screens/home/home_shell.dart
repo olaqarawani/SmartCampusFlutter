@@ -31,8 +31,13 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text('Smart Campus Navigator'),
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            tooltip: 'Diagnostics',
+            icon: const Icon(Icons.science),
+            onPressed: () => context.push('/diagnostics'),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 10),
             child: BirzeitLogoMark(),
           ),
