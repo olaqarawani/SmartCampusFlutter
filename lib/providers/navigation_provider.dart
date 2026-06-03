@@ -7,6 +7,7 @@ import '../models/navigation_path.dart';
 import '../services/api_service.dart';
 import '../services/wifi_localization_service.dart';
 import '../services/pdr_service.dart';
+import '../services/compass_service.dart';
 
 // ═══════════════════════════════════════════════════
 // State
@@ -133,6 +134,12 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
   final ApiService _api;
   final WifiLocalizationService _wifi;
   final PdrService _pdr = PdrService();
+  final CompassService _compass = CompassService();
+
+  // Fixed rotation between the magnetic-compass frame and the map-pixel frame,
+  // captured on the first step of a route (radians). Lets us tell "forward"
+  // from "backward" along the path. Null until calibrated.
+  double? _headingOffset;
 
   // ── PDR calibration ──
   static const double _defaultPixelsPerMeter = 50.0;
@@ -330,9 +337,13 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
     _scanInFlight = true;
     try {
       await _wifi.newSession();
-      _wifi.resetFreshnessGate();
-      final readings = await _wifi.scan();
-      _wifi.checkAndUpdateFreshness(readings);
+      // Do NOT reset the freshness gate here. Resetting it makes Android's
+      // throttled, cached scan look "new", so the GNN re-runs on identical
+      // data and returns the SAME previous location (Test 8: 86% cached).
+      // Instead, retry for a genuinely fresh scan and, if the OS refuses,
+      // surface that the reading is cached rather than faking a new fix.
+      final readings = await _wifi.scanFreshOrRetry(maxAttempts: 3);
+      final isFresh = _wifi.checkAndUpdateFreshness(readings);
       if (readings.isEmpty) throw Exception('No WiFi networks found nearby');
 
       final result = await _wifi.localizeBssid(readings, useSmoothing: false);
@@ -344,8 +355,9 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
         liveConfidence: result.confidence,
         liveSmoothed: result.smoothed,
         scanCount: 1,
-        scanStatus:
-            '✓ ${result.location} (${(result.confidence * 100).toInt()}%)',
+        scanStatus: isFresh
+            ? '✓ ${result.location} (${(result.confidence * 100).toInt()}%)'
+            : '⚠ Cached Wi-Fi (Android throttled) — ${result.location}',
         clearError: true,
       );
       _lastWifiCorrectionAt = DateTime.now();
@@ -651,6 +663,8 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
 
         _pdr.resetSteps();
         _lastWifiCorrectionAt = DateTime.now();
+        _headingOffset = null; // recalibrate heading for the new route
+        _compass.start(); // heading-aware PDR
         if (!_pdr.running) _pdr.start(_onPdrStep);
       } else {
         state = state.copyWith(
@@ -671,12 +685,34 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
     _lastStepAt = DateTime.now();
     _stepsSinceLastScan++;
 
+    // Pixels travelled this step. The stride model already bounds the metres,
+    // so only guard against absurd values — don't truncate a normal long
+    // stride (the old clamp(8,20) silently dropped up to ~35% on high-res maps).
     final stepPx = (step.stepLengthMeters * _pixelsPerMeter)
-        .clamp(8.0, _maxStepPixels)
+        .clamp(0.0, _maxStepPixels * 2)
         .toDouble();
+
+    // ── Direction-aware advance ──
+    // Compare the user's heading (compass, rotated into the map frame) against
+    // the forward tangent of the route: advance when aligned, hold on a turn,
+    // reverse when walking back. Falls back to forward-only when the compass
+    // has no reliable fix (no regression on weak-magnetometer devices).
+    double signed = stepPx;
+    final tangent = _pathHeadingAt(_walkedPathPx);
+    if (_compass.hasFix && tangent != null) {
+      _headingOffset ??= tangent - _compass.headingRad; // calibrate on 1st step
+      final userHeading = _compass.headingRad + _headingOffset!;
+      final diff = _angDiff(userHeading, tangent); // 0 = aligned … π = opposite
+      if (diff > 2.36) {
+        signed = -stepPx; // > ~135° → walking back along the route
+      } else if (diff > 1.05) {
+        signed = 0.0; // ~60–135° → turning / sideways → don't advance
+      }
+    }
+
     _walkedPathPx = _totalPathLen > 0
-        ? (_walkedPathPx + stepPx).clamp(0.0, _totalPathLen).toDouble()
-        : _walkedPathPx + stepPx;
+        ? (_walkedPathPx + signed).clamp(0.0, _totalPathLen).toDouble()
+        : (_walkedPathPx + signed);
 
     final pos = _positionOnPath(_walkedPathPx);
     if (pos != null) {
@@ -706,6 +742,8 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
     _consecutiveOffRouteCount = 0;
     _rerouteInFlight = false;
     _scanInFlight = false;
+    _compass.stop();
+    _headingOffset = null;
   }
 
   double _pathLengthPx(List<PathPoint> pts) {
@@ -775,6 +813,35 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
     return (pts.last.x, pts.last.y);
   }
 
+  // Forward tangent (radians, map frame) of the route segment located at the
+  // given cumulative distance along the path. Used for direction-aware PDR.
+  double? _pathHeadingAt(double targetDistPx) {
+    final path = state.path;
+    if (path == null || path.path.isEmpty) return null;
+    final floor = state.liveFloor ?? state.userLocation?.floor ?? 0;
+    final pts = path.path.where((p) => p.floor == floor).toList();
+    if (pts.length < 2) return null;
+
+    double cum = 0.0;
+    for (int i = 0; i < pts.length - 1; i++) {
+      final dx = pts[i + 1].x - pts[i].x;
+      final dy = pts[i + 1].y - pts[i].y;
+      final seg = sqrt(dx * dx + dy * dy);
+      if (cum + seg >= targetDistPx || i == pts.length - 2) {
+        if (dx == 0 && dy == 0) return null;
+        return atan2(dy, dx);
+      }
+      cum += seg;
+    }
+    return null;
+  }
+
+  // Smallest absolute angle between two headings, in radians [0, π].
+  double _angDiff(double a, double b) {
+    var d = (a - b).abs() % (2 * pi);
+    return d > pi ? 2 * pi - d : d;
+  }
+
   // ═══════════════════════════════════════════════════
   // Reset
   // ═══════════════════════════════════════════════════
@@ -789,6 +856,7 @@ class NavigationNotifier extends StateNotifier<NavigationState> {
   void dispose() {
     _stopAllTimers();
     _pdr.stop();
+    _compass.stop();
     super.dispose();
   }
 }

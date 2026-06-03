@@ -9,6 +9,7 @@
 //   final result = await svc.scanAndLocalize();
 //   print('You are at: ${result.location}');
 
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:wifi_scan/wifi_scan.dart';
@@ -197,18 +198,30 @@ class WifiLocalizationService {
     }
 
     final canStart = await WiFiScan.instance.canStartScan();
-    if (canStart == CanStartScan.yes) {
-      try {
-        _lastScanStartedAt = DateTime.now();
-        await WiFiScan.instance.startScan();
-        await Future.delayed(const Duration(milliseconds: 1500));
-      } catch (e) {
-        debugPrint('[WiFi] startScan exception: $e');
+
+    // Wait for the OS to BROADCAST that new results are ready, instead of a
+    // blind fixed delay. A real Android scan takes 2–4s; reading too early
+    // (the old 1500ms) returns the previous, stale batch.
+    final done = Completer<void>();
+    final sub = WiFiScan.instance.onScannedResultsAvailable.listen((_) {
+      if (!done.isCompleted) done.complete();
+    });
+    try {
+      if (canStart == CanStartScan.yes) {
+        try {
+          _lastScanStartedAt = DateTime.now();
+          await WiFiScan.instance.startScan();
+          await done.future.timeout(const Duration(seconds: 6));
+        } catch (e) {
+          debugPrint('[WiFi] startScan/results-wait: $e');
+        }
+      } else {
+        debugPrint(
+            '[WiFi] fresh scan not allowed: $canStart; using latest OS results');
+        await Future.delayed(const Duration(milliseconds: 300));
       }
-    } else {
-      debugPrint(
-          '[WiFi] fresh scan not allowed: $canStart; using latest OS results');
-      await Future.delayed(const Duration(milliseconds: 300));
+    } finally {
+      await sub.cancel();
     }
 
     final canGet = await WiFiScan.instance.canGetScannedResults();
@@ -220,12 +233,36 @@ class WifiLocalizationService {
     final map = <String, double>{};
     for (final r in results) {
       final bssid = r.bssid.toLowerCase().trim();
+      // Skip empty / null BSSIDs that some OEM ROMs return.
+      if (bssid.isEmpty || bssid == '00:00:00:00:00:00') continue;
       // نأخذ أعلى RSSI لو نفس الـ BSSID مكرر
       if (!map.containsKey(bssid) || r.level > map[bssid]!) {
         map[bssid] = r.level.toDouble();
       }
     }
     return map;
+  }
+
+  /// Scans repeatedly until the OS returns readings whose signature differs
+  /// from the last one we saw, or until [maxAttempts] is exhausted.
+  ///
+  /// Use this for the manual "Refresh" button: it prevents a throttled, cached
+  /// batch from being silently localized as a brand-new fix. The returned
+  /// readings are still usable even when stale — the caller should consult
+  /// [checkAndUpdateFreshness] to decide how to label the result to the user.
+  Future<Map<String, double>> scanFreshOrRetry({int maxAttempts = 3}) async {
+    var readings = <String, double>{};
+    for (var i = 0; i < maxAttempts; i++) {
+      readings = await scan();
+      if (readings.isNotEmpty &&
+          _computeSignature(readings) != _lastScanSignature) {
+        return readings; // genuinely new scan
+      }
+      if (i < maxAttempts - 1) {
+        await Future.delayed(const Duration(seconds: 6));
+      }
+    }
+    return readings; // exhausted → still stale; caller flags it as cached
   }
 
   // ═══════════════════════════════════════════════════

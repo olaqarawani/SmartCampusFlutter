@@ -37,11 +37,11 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
   StreamSubscription? _accelSub;
 
   // Tunable parameters (نفس اللي في pdr_service.dart)
-  double _stepThreshold = 1.8;
-  double _stepMinInterval = 0.33;
-  double _stepMaxInterval = 1.5;
-  int _walkConfirmPeaks = 2;
-  final double _idleTimeoutSec = 1.5;
+  double _stepThreshold = 1.5;
+  double _stepMinInterval = 0.45;
+  double _stepMaxInterval = 1.20;
+  int _walkConfirmPeaks = 3;
+  final double _idleTimeoutSec = 2.0;
 
   // State
   bool _running = false;

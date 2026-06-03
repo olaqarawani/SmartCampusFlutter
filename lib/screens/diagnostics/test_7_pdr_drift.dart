@@ -56,18 +56,19 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
   DateTime? _startTime;
 
   // Step detection (same logic as pdr_service.dart)
-  final double _stepThreshold = 1.8;
-  final double _stepMinInterval = 0.33;
-  final double _stepMaxInterval = 1.5;
-  final int _walkConfirmPeaks = 2;
-  final double _idleTimeoutSec = 1.5;
+  final double _stepThreshold = 1.5;
+  final double _stepMinInterval = 0.45;
+  final double _stepMaxInterval = 1.20;
+  final int _walkConfirmPeaks = 3;
+  final double _idleTimeoutSec = 2.0;
   bool _wasAbove = false;
   DateTime _lastPeakTime = DateTime.fromMillisecondsSinceEpoch(0);
   int _consecutivePeaks = 0;
   bool _isWalking = false;
 
-  // Configurable step length
-  double _stepLengthM = 0.7;
+  // Configurable step length (production default; adjust the slider to your
+  // measured stride, then feed it back via PdrService.calibrateStepLength).
+  double _stepLengthM = 0.65;
   double _realDistancePerWaypointM = 5.0;
 
   // Waypoints

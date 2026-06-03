@@ -41,9 +41,13 @@ class PdrService {
   static const int _confirmPeaksRequired = 3;
 
   // ── Step length model ──
-  static const double _minStepLengthMeters = 0.38;
-  static const double _maxStepLengthMeters = 0.62;
-  static const double _defaultStepLengthMeters = 0.50;
+  // Widened to a realistic adult walking-stride range. The old 0.38–0.62 m
+  // (default 0.50) systematically under-estimated distance — Test 7's own
+  // default of 0.70 m is a strong hint the real stride is longer. Run Test 7
+  // (PDR Drift) once and call calibrateStepLength() with the measured value.
+  static const double _minStepLengthMeters = 0.45;
+  static const double _maxStepLengthMeters = 0.85;
+  static const double _defaultStepLengthMeters = 0.65;
 
   StreamSubscription<UserAccelerometerEvent>? _accelSub;
 
@@ -57,11 +61,24 @@ class PdrService {
   DateTime? _lastAcceptedStepTime;
   int _stepCount = 0;
 
+  // Central stride estimate; the model adds/removes a small cadence/peak
+  // adjustment around it. Override from a measured walk via calibrateStepLength.
+  double _calibratedStepLength = _defaultStepLengthMeters;
+
   void Function(PdrStep step)? _onStep;
   bool _running = false;
 
   int get stepCount => _stepCount;
   bool get running => _running;
+  double get stepLength => _calibratedStepLength;
+
+  /// Calibrate the central stride from a measured walk (e.g. Test 7:
+  /// measuredDistance / stepsTaken). Clamped to the supported range.
+  void calibrateStepLength(double metersPerStep) {
+    if (metersPerStep.isNaN || metersPerStep <= 0) return;
+    _calibratedStepLength =
+        metersPerStep.clamp(_minStepLengthMeters, _maxStepLengthMeters).toDouble();
+  }
 
   void start(void Function(PdrStep step) onStep) {
     if (_running) return;
@@ -159,6 +176,9 @@ class PdrService {
     if (dt > _walkingTimeoutSeconds) {
       _phase = _WalkPhase.idle;
       _cadencePeaks = 1;
+      // Clear the last accepted step so the next walking burst can re-confirm
+      // cleanly (otherwise the cadence gate below permanently rejects steps).
+      _lastAcceptedStepTime = null;
       return;
     }
 
@@ -179,14 +199,33 @@ class PdrService {
     if (_phase != _WalkPhase.walking) {
       if (_cadencePeaks >= _confirmPeaksRequired) {
         _phase = _WalkPhase.walking;
-        // Fall through: the confirmation peak itself counts as the first step.
+        // ── Backfill ──
+        // The first (_confirmPeaksRequired - 1) rhythmic peaks were withheld
+        // during confirmation. Now that walking is confirmed, credit them so
+        // short start-stop walks (typical indoors) aren't under-counted.
+        const backfill = _confirmPeaksRequired - 1;
+        for (var i = 0; i < backfill; i++) {
+          _stepCount++;
+          _onStep?.call(PdrStep(
+            totalSteps: _stepCount,
+            stepLengthMeters: _estimateStepLength(dt, peak),
+          ));
+        }
+        // The confirmation peak itself counts as the next step.
+        _stepCount++;
+        _lastAcceptedStepTime = now;
+        _onStep?.call(PdrStep(
+          totalSteps: _stepCount,
+          stepLengthMeters: _estimateStepLength(dt, peak),
+        ));
+        return;
       } else {
         _phase = _WalkPhase.confirming;
         return;
       }
     }
 
-    // ── Walking confirmed — emit step ──
+    // ── Already walking — emit one step per in-cadence peak ──
     final lastAccepted = _lastAcceptedStepTime;
     if (lastAccepted != null) {
       final sinceAccepted =
@@ -196,6 +235,7 @@ class PdrService {
         // Too long since last real step → person stopped; reset.
         _phase = _WalkPhase.idle;
         _cadencePeaks = 1;
+        _lastAcceptedStepTime = null; // allow a clean re-confirm next burst
         return;
       }
     }
@@ -216,7 +256,7 @@ class PdrService {
         ((peak - _stepThreshold) / (_maxHumanPeak - _stepThreshold))
             .clamp(0.0, 1.0);
 
-    final length = _defaultStepLengthMeters +
+    final length = _calibratedStepLength +
         0.08 * cadenceFactor +
         0.04 * peakFactor -
         0.06 * (1.0 - cadenceFactor);

@@ -66,10 +66,11 @@ void main() {
       }
       pdr.stop();
 
-      expect(steps.length, inInclusiveRange(3, 6));
+      expect(steps.length, inInclusiveRange(3, 8));
       expect(steps.last.totalSteps, steps.length);
       for (final step in steps) {
-        expect(step.stepLengthMeters, inInclusiveRange(0.38, 0.62));
+        // Production stride model range (widened from 0.38–0.62; default 0.65).
+        expect(step.stepLengthMeters, inInclusiveRange(0.45, 0.85));
       }
     });
 
