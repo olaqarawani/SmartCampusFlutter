@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../config/app_colors.dart';
 import '../../../models/event.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/events_provider.dart';
 import '../../../services/api_service.dart';
-import '../../../widgets/common/birzeit_logo_mark.dart';
+import '../../../widgets/common/app_card.dart';
+import '../../../widgets/common/app_message.dart';
+import '../../../widgets/common/inline_back_button.dart';
+import '../../../widgets/common/page_intro_card.dart';
 
 class MyEventsScreen extends ConsumerWidget {
   const MyEventsScreen({super.key});
@@ -17,28 +21,56 @@ class MyEventsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Smart Campus Navigator'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 10),
-            child: BirzeitLogoMark(),
+      floatingActionButton: Transform.translate(
+        offset: const Offset(0, -12),
+        child: SizedBox(
+          height: 58,
+          child: FloatingActionButton.extended(
+            onPressed: () => context.push('/events/create'),
+            backgroundColor: AppColors.primaryLight,
+            foregroundColor: AppColors.primaryDark,
+            hoverColor: AppColors.white,
+            elevation: 5,
+            hoverElevation: 8,
+            extendedPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: const StadiumBorder(
+              side: BorderSide(color: AppColors.white, width: 2),
+            ),
+            icon: const Icon(Icons.add, size: 25),
+            label: const Text(
+              'Create Event',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/events/create'),
-        backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Create Event'),
-      ),
-      body: eventsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (err, _) => _buildError(context, ref, err.toString()),
-        data: (events) => _buildList(context, ref, events),
+      ),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: InlineBackButton(onPressed: () => context.pop()),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: PageIntroCard(
+                title: 'My Events',
+                subtitle: 'Manage your events and follow their review status.',
+                icon: Icons.event_note_outlined,
+              ),
+            ),
+            Expanded(
+              child: eventsAsync.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+                error: (err, _) => _buildError(ref, err.toString()),
+                data: (events) => _buildList(context, ref, events),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -49,11 +81,11 @@ class MyEventsScreen extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.event_note, size: 80, color: AppColors.textLight),
+            Icon(Icons.event_note, size: 72, color: AppColors.primaryLight),
             SizedBox(height: 16),
             Text(
-              'No events yet',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+              'No upcoming events',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             SizedBox(height: 8),
             Text(
@@ -69,15 +101,15 @@ class MyEventsScreen extends ConsumerWidget {
       color: AppColors.primary,
       onRefresh: () async => ref.invalidate(myEventsProvider),
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 112),
         itemCount: events.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 12),
+        separatorBuilder: (_, __) => const SizedBox(height: 14),
         itemBuilder: (context, i) => _MyEventCard(event: events[i], ref: ref),
       ),
     );
   }
 
-  Widget _buildError(BuildContext context, WidgetRef ref, String error) {
+  Widget _buildError(WidgetRef ref, String error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -113,159 +145,151 @@ class _MyEventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push('/event', extra: event),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Status badge
-              Row(
-                children: [
-                  _buildStatusBadge(event.status),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline,
-                        color: AppColors.error, size: 20),
-                    onPressed: () => _confirmDelete(context),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
+    final statusColor = _statusColor(event.status);
+    return AppCard(
+      padding: EdgeInsets.zero,
+      color: Color.lerp(AppColors.white, statusColor, 0.055),
+      border: Border.all(color: statusColor.withValues(alpha: 0.16)),
+      shadow: AppColors.e2,
+      hoverColor: statusColor.withValues(alpha: 0.10),
+      onTap: () => context.push('/event', extra: event),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _buildStatusBadge(event.status),
+                const Spacer(),
+                IconButton.filledTonal(
+                  tooltip: 'Edit event',
+                  icon: const Icon(Icons.edit_outlined, size: 19),
+                  color: AppColors.primary,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.10),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // Title
-              Text(
-                event.title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  onPressed: () async {
+                    await context.push('/events/edit', extra: event);
+                    ref.invalidate(myEventsProvider);
+                  },
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 6),
-              // Date + Location
-              Row(
-                children: [
-                  const Icon(Icons.calendar_today_outlined,
-                      size: 12, color: AppColors.textLight),
-                  const SizedBox(width: 4),
-                  Text(
-                    event.dateTimeDisplay,
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12),
+                const SizedBox(width: 4),
+                IconButton.filledTonal(
+                  tooltip: 'Delete event',
+                  icon: const Icon(Icons.delete_outline, size: 19),
+                  color: AppColors.error,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.error.withValues(alpha: 0.08),
                   ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined,
-                      size: 12, color: AppColors.textLight),
-                  const SizedBox(width: 4),
-                  Text(
-                    event.locationDisplay,
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12),
-                  ),
-                ],
-              ),
-              // Admin notes (if rejected)
-              if (event.adminNotes != null && event.adminNotes!.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: event.status == EventStatus.rejected
-                        ? AppColors.error.withValues(alpha: 0.08)
-                        : AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        event.status == EventStatus.rejected
-                            ? Icons.warning_amber_outlined
-                            : Icons.info_outline,
-                        size: 14,
-                        color: event.status == EventStatus.rejected
-                            ? AppColors.error
-                            : AppColors.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Admin: ${event.adminNotes}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: event.status == EventStatus.rejected
-                                ? AppColors.error
-                                : AppColors.primary,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  onPressed: () => _confirmDelete(context),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              event.title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            _EventMetaRow(
+              icon: Icons.calendar_today_outlined,
+              text: event.dateTimeDisplay,
+            ),
+            const SizedBox(height: 8),
+            _EventMetaRow(
+              icon: Icons.location_on_outlined,
+              text: event.locationDisplay,
+            ),
+            if (event.adminNotes != null && event.adminNotes!.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: event.status == EventStatus.rejected
+                      ? AppColors.error.withValues(alpha: 0.08)
+                      : AppColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      event.status == EventStatus.rejected
+                          ? Icons.warning_amber_outlined
+                          : Icons.info_outline,
+                      size: 16,
+                      color: event.status == EventStatus.rejected
+                          ? AppColors.error
+                          : AppColors.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Admin: ${event.adminNotes}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: event.status == EventStatus.rejected
+                              ? AppColors.error
+                              : AppColors.primary,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusBadge(EventStatus status) {
-    Color color;
-    IconData icon;
-    String label;
-
+  Color _statusColor(EventStatus status) {
     switch (status) {
       case EventStatus.pending:
-        color = AppColors.warning;
-        icon = Icons.hourglass_empty;
-        label = 'Pending';
-        break;
+        return AppColors.warning;
       case EventStatus.approved:
-        color = AppColors.success;
-        icon = Icons.check_circle_outline;
-        label = 'Approved';
-        break;
+        return AppColors.success;
       case EventStatus.rejected:
-        color = AppColors.error;
-        icon = Icons.cancel_outlined;
-        label = 'Rejected';
-        break;
+        return AppColors.error;
       case EventStatus.unknown:
-        color = AppColors.textLight;
-        icon = Icons.help_outline;
-        label = 'Unknown';
+        return AppColors.textLight;
     }
+  }
+
+  Widget _buildStatusBadge(EventStatus status) {
+    final color = _statusColor(status);
+    final (icon, label) = switch (status) {
+      EventStatus.pending => (Icons.hourglass_empty, 'Pending'),
+      EventStatus.approved => (Icons.check_circle_outline, 'Approved'),
+      EventStatus.rejected => (Icons.cancel_outlined, 'Rejected'),
+      EventStatus.unknown => (Icons.help_outline, 'Unknown'),
+    };
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(12),
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 12),
-          const SizedBox(width: 4),
+          Icon(icon, color: color, size: 14),
+          const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(
               color: color,
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
             ),
           ),
         ],
@@ -295,74 +319,57 @@ class _MyEventCard extends StatelessWidget {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted) return;
 
     final auth = ref.read(authProvider);
     if (auth.token == null) return;
 
     try {
       await ApiService().deleteEvent(auth.token!, event.id);
+      if (!context.mounted) return;
       ref.invalidate(myEventsProvider);
       ref.invalidate(eventsProvider);
-
-      if (context.mounted) {
-        _showSystemMessage(context, 'Event deleted');
-      }
+      AppMessage.success('Event deleted.');
     } catch (e) {
-      if (context.mounted) {
-        _showSystemMessage(context, 'Failed to delete: $e', isError: true);
-      }
+      if (!context.mounted) return;
+      AppMessage.error('Failed to delete event: $e');
     }
   }
+}
 
-  Future<void> _showSystemMessage(
-    BuildContext context,
-    String message, {
-    bool isError = false,
-  }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 16,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  Icon(
-                    isError ? Icons.error_outline : Icons.info_outline,
-                    color: isError ? AppColors.error : AppColors.info,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+class _EventMetaRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _EventMetaRow({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: AppColors.primaryLight,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, size: 15, color: AppColors.primary),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

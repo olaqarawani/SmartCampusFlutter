@@ -121,6 +121,43 @@ class Event {
 
   String get dateTimeDisplay => '$date • $time';
 
+  DateTime? get scheduledAt {
+    final parsedDate = DateTime.tryParse(date.trim());
+    if (parsedDate == null) return null;
+
+    final timeParts = time.trim().split(':');
+    final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) : null;
+    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) : null;
+    if (hour == null || minute == null) return null;
+
+    return DateTime(
+      parsedDate.year,
+      parsedDate.month,
+      parsedDate.day,
+      hour,
+      minute,
+    );
+  }
+
+  bool hasEndedAt(DateTime now) {
+    final start = scheduledAt;
+    return start != null && !start.isAfter(now);
+  }
+
+  bool get hasEnded => hasEndedAt(DateTime.now());
+
+  bool get isPubliclyVisible =>
+      status == EventStatus.approved && isActive && !hasEnded;
+
+  bool get canNavigate =>
+      status == EventStatus.approved &&
+      !hasEnded &&
+      locationRoomId != null &&
+      roomNumber != null &&
+      floor != null &&
+      x != null &&
+      y != null;
+
   String get statusLabel {
     switch (status) {
       case EventStatus.pending:

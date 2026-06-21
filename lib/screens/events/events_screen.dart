@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_constants.dart';
 import '../../models/event.dart';
 import '../../providers/events_provider.dart';
+import '../../widgets/common/app_card.dart';
+import '../../widgets/common/app_section.dart';
 
 class EventsScreen extends ConsumerWidget {
   const EventsScreen({super.key});
@@ -14,35 +17,25 @@ class EventsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: eventsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+      body: SafeArea(
+        bottom: false,
+        child: eventsAsync.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (err, _) => _buildError(context, ref, err.toString()),
+          data: (events) => _buildList(context, ref, events),
         ),
-        error: (err, _) => _buildError(context, ref, err.toString()),
-        data: (events) => _buildList(context, ref, events),
       ),
     );
   }
 
   Widget _buildList(BuildContext context, WidgetRef ref, List<Event> events) {
     if (events.isEmpty) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.event_busy, size: 80, color: AppColors.textLight),
-            SizedBox(height: 16),
-            Text(
-              'No events scheduled',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Check back later',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ],
-        ),
+      return const EmptyState(
+        icon: Icons.event_busy,
+        title: 'No events scheduled',
+        subtitle: 'Approved campus events will appear here.',
       );
     }
 
@@ -51,12 +44,17 @@ class EventsScreen extends ConsumerWidget {
       onRefresh: () async => ref.invalidate(eventsProvider),
       child: CustomScrollView(
         slivers: [
-          const SliverToBoxAdapter(child: SizedBox(height: 12)),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.screenPadding,
+              8,
+              AppConstants.screenPadding,
+              16,
+            ),
             sliver: SliverList.separated(
               itemCount: events.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: AppConstants.sectionGap),
               itemBuilder: (context, i) => _EventCard(event: events[i]),
             ),
           ),
@@ -103,100 +101,109 @@ class _EventCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => context.push('/event', extra: event),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              // Date block on the left
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.event,
-                      color: AppColors.primary,
-                      size: 22,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      event.time,
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      color: const Color(0xFFF7FAF7),
+      border: Border.all(
+        color: AppColors.primary.withValues(alpha: 0.10),
+      ),
+      shadow: AppColors.e1,
+      hoverColor: AppColors.primary.withValues(alpha: 0.08),
+      onTap: () => context.push('/event', extra: event),
+      child: Padding(
+        padding: const EdgeInsets.all(19),
+        child: Row(
+          children: [
+            // Date block on the left
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(width: 14),
-              // Title and details
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      event.title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.event,
+                    color: AppColors.primary,
+                    size: 25,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    event.time,
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_outlined,
-                          size: 12,
-                          color: AppColors.textLight,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            // Title and details
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_today_outlined,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        event.date,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          event.date,
+                      ),
+                      const SizedBox(width: 12),
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          event.locationDisplay,
                           style: const TextStyle(
                             color: AppColors.textSecondary,
-                            fontSize: 12,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                           ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 12),
-                        const Icon(
-                          Icons.location_on_outlined,
-                          size: 12,
-                          color: AppColors.textLight,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            event.locationDisplay,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 12,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const Icon(Icons.chevron_right, color: AppColors.textLight),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.primary,
+              size: 25,
+            ),
+          ],
         ),
       ),
     );

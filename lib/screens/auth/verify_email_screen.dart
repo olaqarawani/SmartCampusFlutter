@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/common/app_header.dart';
+import '../../widgets/common/app_message.dart';
+import 'auth_navigation.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   final String email;
@@ -35,9 +38,7 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
   Future<void> _handleVerify() async {
     if (_code.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter all 6 digits')),
-      );
+      AppMessage.warning('Please enter all 6 digits.');
       return;
     }
 
@@ -50,6 +51,11 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
     if (success) {
       context.go('/home');
+      AppMessage.success('Email verified successfully.');
+    } else {
+      AppMessage.error(
+        ref.read(authProvider).error ?? 'Unable to verify the email.',
+      );
     }
   }
 
@@ -60,17 +66,16 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
     if (!mounted) return;
 
     if (result != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('New code sent to your email'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      AppMessage.success('A new verification code was sent to your email.');
       // Clear the boxes
       for (final c in _controllers) {
         c.clear();
       }
       _focusNodes[0].requestFocus();
+    } else {
+      AppMessage.error(
+        ref.read(authProvider).error ?? 'Unable to resend the code.',
+      );
     }
   }
 
@@ -80,13 +85,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.pop(),
-        ),
+      appBar: AppHeader(
+        title: 'Verify Email',
+        showBackButton: true,
+        onBack: () => returnToLogin(context),
       ),
       body: SafeArea(
         child: LayoutBuilder(
@@ -94,7 +96,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
+              constraints:
+                  BoxConstraints(minHeight: constraints.maxHeight - 48),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -105,8 +108,6 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                   const SizedBox(height: 32),
                   _buildCodeBoxes(),
                   const SizedBox(height: 16),
-                  if (authState.error != null) _buildError(authState.error!),
-                  const SizedBox(height: 24),
                   _buildVerifyButton(authState.isLoading),
                   const SizedBox(height: 16),
                   _buildResendLink(authState.isLoading),
@@ -218,29 +219,6 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
           ),
         );
       }),
-    );
-  }
-
-  Widget _buildError(String error) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

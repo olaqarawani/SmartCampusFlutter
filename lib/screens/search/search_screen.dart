@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_constants.dart';
 import '../../models/search_result.dart';
 import '../../providers/search_provider.dart';
+import '../../widgets/common/app_card.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -21,22 +23,54 @@ class _SearchCategory {
   const _SearchCategory(this.id, this.label, this.icon);
 }
 
-class _SearchScreenState extends ConsumerState<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _controller = TextEditingController();
   Timer? _debounce;
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseScale;
+  late final Animation<double> _glowOpacity;
 
   static const _categories = [
     _SearchCategory('classroom', 'Classrooms', Icons.co_present_outlined),
     _SearchCategory('lab', 'Labs', Icons.computer_outlined),
     _SearchCategory('office', 'Offices', Icons.work_outline),
-    _SearchCategory('bathroom', 'Bathrooms', Icons.wc_outlined),
     _SearchCategory('professor', 'Professors', Icons.person_search_outlined),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    );
+    final curve = CurvedAnimation(
+      parent: _pulseController,
+      curve: Curves.easeInOut,
+    );
+    _pulseScale = Tween<double>(begin: 0.96, end: 1.04).animate(curve);
+    _glowOpacity = Tween<double>(begin: 0.10, end: 0.24).animate(curve);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion) {
+      _pulseController.stop();
+      _pulseController.value = 0.5;
+    } else if (!_pulseController.isAnimating) {
+      _pulseController.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     _debounce?.cancel();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -143,6 +177,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       },
     );
 
+    if (!mounted) return;
     if (selected == '__all__') {
       _selectCategory(null);
     } else if (selected != null) {
@@ -157,15 +192,44 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 18),
             _buildSearchBar(state.category),
+            _buildCategoryPills(state.category),
             _buildSectionTitle(state),
             Expanded(child: _buildBody(state)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryPills(String? selectedCategory) {
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          AppConstants.screenPadding,
+          0,
+          AppConstants.screenPadding,
+          8,
+        ),
+        itemCount: _categories.length,
+        separatorBuilder: (_, __) =>
+            const SizedBox(width: AppConstants.itemGap),
+        itemBuilder: (context, i) {
+          final category = _categories[i];
+          final selected = selectedCategory == category.id;
+          return _CategoryPill(
+            label: category.label,
+            icon: category.icon,
+            selected: selected,
+            onTap: () => _selectCategory(selected ? null : category.id),
+          );
+        },
       ),
     );
   }
@@ -178,51 +242,80 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final categoryLabel = category?.label.toLowerCase();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: TextField(
-        controller: _controller,
-        onChanged: _onSearchChanged,
-        decoration: InputDecoration(
-          hintText: enabled
-              ? 'Search in $categoryLabel or leave empty to browse'
-              : 'Search anything on campus',
-          prefixIcon: const Icon(Icons.search, color: AppColors.primary),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_controller.text.isNotEmpty)
-                IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    _controller.clear();
-                    _runSearch();
-                    setState(() {});
-                  },
-                ),
-              IconButton(
-                tooltip: 'Choose category',
-                icon: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      category?.icon ?? Icons.tune,
-                      color: enabled ? AppColors.accentDark : AppColors.primary,
-                    ),
-                    if (enabled)
-                      const Positioned(
-                        right: -2,
-                        top: -2,
-                        child: Icon(
-                          Icons.check_circle,
-                          size: 10,
-                          color: AppColors.accent,
-                        ),
-                      ),
-                  ],
-                ),
-                onPressed: _openCategoryPicker,
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.screenPadding,
+        4,
+        AppConstants.screenPadding,
+        8,
+      ),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        color: AppColors.white,
+        radius: 22,
+        shadow: AppColors.e2,
+        child: SizedBox(
+          height: 56,
+          child: TextField(
+            controller: _controller,
+            onChanged: _onSearchChanged,
+            decoration: InputDecoration(
+              hintText: enabled
+                  ? 'Search in $categoryLabel or leave empty to browse'
+                  : 'Search anything on campus',
+              prefixIcon: const Icon(
+                Icons.search,
+                color: AppColors.textLight,
+                size: 25,
               ),
-            ],
+              hintStyle: const TextStyle(
+                color: AppColors.textLight,
+                fontSize: 15,
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 17),
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_controller.text.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _controller.clear();
+                        _runSearch();
+                        setState(() {});
+                      },
+                    ),
+                  IconButton(
+                    tooltip: 'Choose category',
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          category?.icon ?? Icons.tune,
+                          color: enabled
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        if (enabled)
+                          const Positioned(
+                            right: -2,
+                            top: -2,
+                            child: Icon(
+                              Icons.check_circle,
+                              size: 10,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    onPressed: _openCategoryPicker,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -239,7 +332,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ? 'results'
         : _categories.firstWhere((c) => c.id == category).label;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.screenPadding,
+        vertical: 2,
+      ),
       child: Text(
         state.isLoading
             ? 'Searching...'
@@ -268,7 +364,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (state.results.isEmpty) return _buildNoResults();
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.screenPadding,
+        8,
+        AppConstants.screenPadding,
+        16,
+      ),
       itemCount: state.results.length,
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
@@ -278,48 +379,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildStartSearching() {
-    return const Center(
-      child: Padding(
-        padding: EdgeInsets.all(28),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search, size: 80, color: AppColors.primaryLight),
-            SizedBox(height: 16),
-            Text(
-              'Search anything on campus',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Use the filter button only when you want fewer results.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+        child: _SearchEmptyState(
+          icon: Icons.travel_explore,
+          title: 'Search anything on campus',
+          subtitle: 'Find rooms, labs, offices, and professors from one place.',
+          pulseAnimation: _pulseController,
+          scale: _pulseScale,
+          glowOpacity: _glowOpacity,
         ),
       ),
     );
   }
 
   Widget _buildNoResults() {
-    return const Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.search_off, size: 80, color: AppColors.textLight),
-          SizedBox(height: 16),
-          Text(
-            'No results found',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-          ),
-          SizedBox(height: 8),
-          Text(
-            'Try a room number, name, or another category.',
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-        ],
+    return Center(
+      child: _SearchEmptyState(
+        icon: Icons.search_off,
+        title: 'No results found',
+        subtitle: 'Try a room number, professor name, or another category.',
+        pulseAnimation: _pulseController,
+        scale: _pulseScale,
+        glowOpacity: _glowOpacity,
       ),
     );
   }
@@ -356,6 +439,135 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 }
 
+class _CategoryPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryPill({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.white : AppColors.primary;
+    return Material(
+      color: selected ? AppColors.primary : AppColors.white,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? AppColors.white : AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchEmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Animation<double> pulseAnimation;
+  final Animation<double> scale;
+  final Animation<double> glowOpacity;
+
+  const _SearchEmptyState({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.pulseAnimation,
+    required this.scale,
+    required this.glowOpacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedBuilder(
+              animation: pulseAnimation,
+              builder: (context, child) => Transform.scale(
+                scale: scale.value,
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(
+                      alpha: glowOpacity.value,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: child,
+                ),
+              ),
+              child: Container(
+                width: 68,
+                height: 68,
+                decoration: const BoxDecoration(
+                  color: AppColors.cardMint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.primary, size: 32),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ResultCard extends StatelessWidget {
   final SearchResult result;
 
@@ -367,61 +579,57 @@ class _ResultCard extends StatelessWidget {
     final icon = isRoom ? _roomIcon(result.room!.type) : Icons.person;
     final iconColor = isRoom ? AppColors.primary : AppColors.accent;
 
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          if (result.type == SearchResultType.room) {
-            context.push('/room', extra: result.room);
-          } else {
-            context.push('/professor', extra: result.professor);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: iconColor, size: 26),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () {
+        if (result.type == SearchResultType.room) {
+          context.push('/room', extra: result.room);
+        } else {
+          context.push('/professor', extra: result.professor);
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      result.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+              child: Icon(icon, color: iconColor, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    result.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      result.displaySubtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                      ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    result.displaySubtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const Icon(Icons.chevron_right, color: AppColors.textLight),
-            ],
-          ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.textLight),
+          ],
         ),
       ),
     );

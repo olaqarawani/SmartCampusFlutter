@@ -3,33 +3,61 @@ import '../../config/app_colors.dart';
 import '../../models/professor.dart';
 import 'package:go_router/go_router.dart';
 import '../../models/room.dart';
+import '../../widgets/common/app_header.dart';
+import '../../widgets/common/app_hover_card.dart';
+import '../../widgets/common/detail_hero_card.dart';
 
 class ProfessorDetailsScreen extends StatelessWidget {
   final Professor professor;
 
   const ProfessorDetailsScreen({super.key, required this.professor});
 
+  String get _initials {
+    final parts = professor.displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  bool get _hasContactDetails =>
+      (professor.nameAr.isNotEmpty && professor.nameAr != professor.nameEn) ||
+      professor.email != null ||
+      professor.department != null;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: const AppHeader(title: 'Professor Details', showBackButton: true),
       body: CustomScrollView(
         slivers: [
-          _buildHeader(context),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildContactCard(),
+                  DetailHeroCard(
+                    title: professor.displayName,
+                    subtitle: professor.department ?? 'Faculty Member',
+                    initials: _initials,
+                  ),
                   const SizedBox(height: 16),
+                  if (_hasContactDetails) ...[
+                    _buildContactCard(),
+                  ],
+                  if (_hasContactDetails && professor.roomNumber != null)
+                    const SizedBox(height: 16),
                   if (professor.roomNumber != null) _buildOfficeCard(),
                   if (professor.officeHours != null) ...[
                     const SizedBox(height: 16),
                     _buildOfficeHoursCard(),
                   ],
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
                   if (professor.roomNumber != null)
                     _buildNavigateButton(context),
                   const SizedBox(height: 20),
@@ -42,95 +70,24 @@ class ProfessorDetailsScreen extends StatelessWidget {
     );
   }
 
-  // ===== Header with avatar =====
-  Widget _buildHeader(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 240,
-      pinned: true,
-      backgroundColor: AppColors.accent,
-      foregroundColor: AppColors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.accent, AppColors.accentDark],
-            ),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(height: 30),
-                // Avatar circle
-                CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  child: Text(
-                    _getInitials(professor.displayName),
-                    style: const TextStyle(
-                      color: AppColors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  professor.displayName,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                if (professor.department != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    professor.department!,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.9),
-                      fontSize: 14,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ===== Contact info card =====
   Widget _buildContactCard() {
     final hasArabicName =
         professor.nameAr.isNotEmpty && professor.nameAr != professor.nameEn;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF4F9F5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Information',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          const Row(
+            children: [
+              Icon(Icons.info_outline, color: AppColors.primary, size: 22),
+              SizedBox(width: 8),
+              Text(
+                'Information',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           if (hasArabicName)
@@ -158,19 +115,9 @@ class ProfessorDetailsScreen extends StatelessWidget {
 
   // ===== Office location card =====
   Widget _buildOfficeCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFFFFBF3),
+      accent: AppColors.warning,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -201,12 +148,9 @@ class ProfessorDetailsScreen extends StatelessWidget {
 
   // ===== Office hours card =====
   Widget _buildOfficeHoursCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF5F7FC),
+      accent: AppColors.info,
       child: Row(
         children: [
           const Icon(Icons.access_time, color: AppColors.accent, size: 22),
@@ -265,13 +209,6 @@ class ProfessorDetailsScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _getInitials(String name) {
-    final parts = name.trim().split(' ').where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
   }
 }
 

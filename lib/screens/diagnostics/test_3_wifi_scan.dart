@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:wifi_scan/wifi_scan.dart';
+import '../../widgets/common/app_header.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class _ScanRecord {
@@ -159,10 +160,7 @@ class _Test3WifiScanScreenState extends State<Test3WifiScanScreen> {
     final totalFresh = _records.length - totalStale;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 3: WiFi Scan'),
-        backgroundColor: Colors.purple,
-      ),
+      appBar: const AppHeader(title: 'Test 3: WiFi Scan', showBackButton: true),
       body: Column(
         children: [
           Container(
@@ -177,8 +175,7 @@ class _Test3WifiScanScreenState extends State<Test3WifiScanScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _statBox(
-                        'Total', '${_records.length}', Colors.blue),
+                    _statBox('Total', '${_records.length}', Colors.blue),
                     _statBox('Fresh', '$totalFresh', Colors.green),
                     _statBox('Stale', '$totalStale', Colors.red),
                   ],
@@ -267,8 +264,8 @@ class _Test3WifiScanScreenState extends State<Test3WifiScanScreen> {
                       Row(
                         children: [
                           Text('#${r.index} @ $timeStr',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           const SizedBox(width: 12),
                           Text(r.isStale ? '⚠️ STALE' : '✓ FRESH',
                               style: TextStyle(

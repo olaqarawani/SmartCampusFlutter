@@ -21,6 +21,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../../widgets/common/app_header.dart';
 
 class _Waypoint {
   final int index;
@@ -136,8 +137,7 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
     final mag = sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
     final now = DateTime.now();
 
-    final sinceLastPeak =
-        now.difference(_lastPeakTime).inMilliseconds / 1000.0;
+    final sinceLastPeak = now.difference(_lastPeakTime).inMilliseconds / 1000.0;
     if (_isWalking && sinceLastPeak > _idleTimeoutSec) {
       _isWalking = false;
       _consecutivePeaks = 0;
@@ -184,7 +184,9 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
   String _verdict() {
     if (_waypoints.isEmpty) return 'Take a few waypoints to see results';
     final pct = _avgErrorPct;
-    if (pct < 10) return '🟢 EXCELLENT — PDR drift < 10% (rarely needs correction)';
+    if (pct < 10) {
+      return '🟢 EXCELLENT — PDR drift < 10% (rarely needs correction)';
+    }
     if (pct < 20) {
       return '🟡 ACCEPTABLE — PDR drift ~${pct.toStringAsFixed(0)}%. '
           'WiFi correction every 10-20m is enough.';
@@ -203,7 +205,14 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
     if (_waypoints.isEmpty) return _stepLengthM;
     // Total real distance / total steps
     final totalSteps = _waypoints.fold<int>(
-        0, (s, w) => s + (w.stepsAtWaypoint - (_waypoints.length > 1 && _waypoints.indexOf(w) < _waypoints.length - 1 ? _waypoints[_waypoints.indexOf(w) + 1].stepsAtWaypoint : 0)));
+        0,
+        (s, w) =>
+            s +
+            (w.stepsAtWaypoint -
+                (_waypoints.length > 1 &&
+                        _waypoints.indexOf(w) < _waypoints.length - 1
+                    ? _waypoints[_waypoints.indexOf(w) + 1].stepsAtWaypoint
+                    : 0)));
     if (totalSteps < 1) return _stepLengthM;
     final totalRealDist = _waypoints.length * _realDistancePerWaypointM;
     return totalRealDist / _stepCount;
@@ -216,10 +225,7 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
         : DateTime.now().difference(_startTime!).inMilliseconds / 1000.0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 7: PDR Drift'),
-        backgroundColor: Colors.brown,
-      ),
+      appBar: const AppHeader(title: 'Test 7: PDR Drift', showBackButton: true),
       body: Column(
         children: [
           // Verdict
@@ -245,10 +251,8 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _statBox('Steps', '$_stepCount', Colors.green),
-                _statBox(
-                    'PDR Dist',
-                    '${_currentPdrDistance.toStringAsFixed(1)}m',
-                    Colors.blue),
+                _statBox('PDR Dist',
+                    '${_currentPdrDistance.toStringAsFixed(1)}m', Colors.blue),
                 _statBox('Waypoints', '$_waypointIndex', Colors.orange),
                 _statBox('Time', '${elapsed.toStringAsFixed(0)}s', Colors.grey),
               ],
@@ -329,8 +333,8 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
                         label: _realDistancePerWaypointM.toStringAsFixed(0),
                         onChanged: _running
                             ? null
-                            : (v) => setState(
-                                () => _realDistancePerWaypointM = v),
+                            : (v) =>
+                                setState(() => _realDistancePerWaypointM = v),
                       ),
                     ),
                     Text('${_realDistancePerWaypointM.toStringAsFixed(0)}m',
@@ -362,7 +366,8 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _running ? _markWaypoint : null,
                     icon: const Icon(Icons.location_on),
-                    label: Text('WAYPOINT (+${_realDistancePerWaypointM.toStringAsFixed(0)}m)'),
+                    label: Text(
+                        'WAYPOINT (+${_realDistancePerWaypointM.toStringAsFixed(0)}m)'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                       foregroundColor: Colors.white,
@@ -439,8 +444,8 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
                       Row(
                         children: [
                           Text('Waypoint #${w.index}',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           const Spacer(),
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -464,8 +469,8 @@ class _Test7PdrDriftScreenState extends State<Test7PdrDriftScreen> {
                         'PDR: ${w.pdrDistanceM.toStringAsFixed(2)}m  |  '
                         'Real: ${w.realDistanceM.toStringAsFixed(1)}m  |  '
                         'Δ ${w.errorM.toStringAsFixed(2)}m',
-                        style:
-                            const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                        style: const TextStyle(
+                            fontFamily: 'monospace', fontSize: 12),
                       ),
                     ],
                   ),

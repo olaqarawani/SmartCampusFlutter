@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/common/app_logo.dart';
+import '../../widgets/common/app_message.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -36,6 +38,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     if (success) {
       context.go('/home');
+    } else {
+      AppMessage.error(ref.read(authProvider).error ?? 'Unable to sign in.');
     }
   }
 
@@ -46,6 +50,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     if (success) {
       context.go('/home');
+    } else if (ref.read(authProvider).error != null) {
+      AppMessage.error(ref.read(authProvider).error!);
     }
   }
 
@@ -56,34 +62,44 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 40),
-                _buildHeader(),
-                const SizedBox(height: 40),
-                _buildIdentifierField(),
-                const SizedBox(height: 16),
-                _buildPasswordField(),
-                const SizedBox(height: 12),
-                _buildForgotPassword(),
-                const SizedBox(height: 16),
-                if (authState.error != null) _buildError(authState.error!),
-                const SizedBox(height: 8),
-                _buildLoginButton(authState.isLoading),
-                const SizedBox(height: 24),
-                _buildDivider(),
-                const SizedBox(height: 24),
-                _buildGoogleButton(),
-                const SizedBox(height: 12),
-                _buildGuestButton(),
-                const SizedBox(height: 24),
-                _buildSignUpLink(),
-              ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: ConstrainedBox(
+              constraints:
+                  BoxConstraints(minHeight: constraints.maxHeight - 40),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(),
+                        const SizedBox(height: 28),
+                        _buildIdentifierField(),
+                        const SizedBox(height: 16),
+                        _buildPasswordField(),
+                        const SizedBox(height: 4),
+                        _buildForgotPassword(),
+                        const SizedBox(height: 12),
+                        _buildLoginButton(authState.isLoading),
+                        const SizedBox(height: 20),
+                        _buildDivider(),
+                        const SizedBox(height: 20),
+                        _buildGoogleButton(),
+                        const SizedBox(height: 12),
+                        _buildGuestButton(),
+                        const SizedBox(height: 20),
+                        _buildSignUpLink(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
@@ -92,36 +108,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Widget _buildHeader() {
-    return Column(
+    return const Column(
       children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(
-            Icons.location_on,
-            color: AppColors.primary,
-            size: 44,
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Text(
+        AppLogo(size: 126),
+        SizedBox(height: 16),
+        Text(
           'Welcome Back',
           style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            fontSize: 30,
+            fontWeight: FontWeight.w700,
+            color: AppColors.ink,
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
+        SizedBox(height: 4),
+        Text(
           'Sign in to continue',
           style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textSecondary,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: AppColors.primary,
           ),
         ),
       ],
@@ -183,32 +188,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             fontWeight: FontWeight.w600,
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildError(String error) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(
-                color: AppColors.error,
-                fontSize: 13,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -296,7 +275,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget _buildGuestButton() {
     return OutlinedButton.icon(
       onPressed: () {
-        // TODO: Implement guest mode
         context.go('/home');
       },
       icon: const Icon(Icons.person_outline, color: AppColors.primary),

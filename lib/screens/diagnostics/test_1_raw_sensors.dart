@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../../widgets/common/app_header.dart';
 
 class Test1RawSensorsScreen extends StatefulWidget {
   const Test1RawSensorsScreen({super.key});
@@ -78,8 +79,7 @@ class _Test1RawSensorsScreenState extends State<Test1RawSensorsScreen> {
       // Recompute stats
       _uaMagMin = _uaMagHistory.reduce(min);
       _uaMagMax = _uaMagHistory.reduce(max);
-      _uaMagAvg =
-          _uaMagHistory.reduce((a, b) => a + b) / _uaMagHistory.length;
+      _uaMagAvg = _uaMagHistory.reduce((a, b) => a + b) / _uaMagHistory.length;
       _peakCount = _uaMagHistory.where((v) => v > 1.5).length;
 
       if (mounted) setState(() {});
@@ -126,10 +126,8 @@ class _Test1RawSensorsScreenState extends State<Test1RawSensorsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 1: Raw Sensors'),
-        backgroundColor: Colors.blue,
-      ),
+      appBar:
+          const AppHeader(title: 'Test 1: Raw Sensors', showBackButton: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -242,8 +240,8 @@ class _Test1RawSensorsScreenState extends State<Test1RawSensorsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             Text(subtitle,
                 style: const TextStyle(fontSize: 11, color: Colors.grey)),
             if (warning != null)
@@ -255,8 +253,7 @@ class _Test1RawSensorsScreenState extends State<Test1RawSensorsScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(warning,
-                    style: const TextStyle(
-                        color: Colors.red, fontSize: 11)),
+                    style: const TextStyle(color: Colors.red, fontSize: 11)),
               ),
             const SizedBox(height: 8),
             ...values.entries.map((e) => Padding(
@@ -277,8 +274,8 @@ class _Test1RawSensorsScreenState extends State<Test1RawSensorsScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(unit,
-                          style:
-                              const TextStyle(fontSize: 11, color: Colors.grey)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.grey)),
                     ],
                   ),
                 )),

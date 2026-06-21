@@ -16,11 +16,13 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../../widgets/common/app_header.dart';
 
 class _PeakEvent {
   final DateTime time;
   final double magnitude;
-  final String decision; // 'COUNTED' | 'IGNORED (out of cadence)' | 'CONFIRM (n/2)'
+  final String
+      decision; // 'COUNTED' | 'IGNORED (out of cadence)' | 'CONFIRM (n/2)'
   final String reason;
   _PeakEvent(this.time, this.magnitude, this.decision, this.reason);
 }
@@ -96,8 +98,7 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
     final now = DateTime.now();
 
     // Idle reset
-    final sinceLastPeak =
-        now.difference(_lastPeakTime).inMilliseconds / 1000.0;
+    final sinceLastPeak = now.difference(_lastPeakTime).inMilliseconds / 1000.0;
     if (_isWalking && sinceLastPeak > _idleTimeoutSec) {
       _addLog(now, 0, 'IDLE TIMEOUT',
           'No peak in ${sinceLastPeak.toStringAsFixed(1)}s → reset walking state');
@@ -176,10 +177,8 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 2: Step Detection'),
-        backgroundColor: Colors.green,
-      ),
+      appBar: const AppHeader(
+          title: 'Test 2: Step Detection', showBackButton: true),
       body: Column(
         children: [
           // Status bar
@@ -194,9 +193,7 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
                     _statBox('Steps', '$_stepCount', Colors.green),
                     _statBox('Peaks', '$_totalPeaks', Colors.blue),
                     _statBox('Ignored', '$_ignoredPeaks', Colors.red),
-                    _statBox(
-                        'Walking',
-                        _isWalking ? 'YES' : 'NO',
+                    _statBox('Walking', _isWalking ? 'YES' : 'NO',
                         _isWalking ? Colors.green : Colors.grey),
                   ],
                 ),
@@ -224,23 +221,11 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
             children: [
               _slider('Step Threshold (m/s²)', _stepThreshold, 0.5, 4.0,
                   (v) => setState(() => _stepThreshold = v)),
-              _slider(
-                  'Min Cadence (s)',
-                  _stepMinInterval,
-                  0.1,
-                  1.0,
+              _slider('Min Cadence (s)', _stepMinInterval, 0.1, 1.0,
                   (v) => setState(() => _stepMinInterval = v)),
-              _slider(
-                  'Max Cadence (s)',
-                  _stepMaxInterval,
-                  0.5,
-                  3.0,
+              _slider('Max Cadence (s)', _stepMaxInterval, 0.5, 3.0,
                   (v) => setState(() => _stepMaxInterval = v)),
-              _slider(
-                  'Confirm Peaks',
-                  _walkConfirmPeaks.toDouble(),
-                  1,
-                  5,
+              _slider('Confirm Peaks', _walkConfirmPeaks.toDouble(), 1, 5,
                   (v) => setState(() => _walkConfirmPeaks = v.toInt()),
                   isInt: true),
             ],
@@ -326,8 +311,8 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
                         ],
                       ),
                       Text(e.reason,
-                          style:
-                              const TextStyle(fontSize: 11, color: Colors.grey)),
+                          style: const TextStyle(
+                              fontSize: 11, color: Colors.grey)),
                     ],
                   ),
                 );
@@ -364,9 +349,8 @@ class _Test2StepDetectionScreenState extends State<Test2StepDetectionScreen> {
               min: min,
               max: max,
               divisions: isInt ? (max - min).toInt() : 30,
-              label: isInt
-                  ? value.toInt().toString()
-                  : value.toStringAsFixed(2),
+              label:
+                  isInt ? value.toInt().toString() : value.toStringAsFixed(2),
               onChanged: onChanged,
             ),
           ),

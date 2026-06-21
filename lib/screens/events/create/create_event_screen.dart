@@ -1,17 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../config/app_colors.dart';
+import '../../../config/app_constants.dart';
 import '../../../config/floor_config.dart';
 import '../../../models/room.dart';
+import '../../../models/event.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/events_provider.dart';
 import '../../../providers/rooms_provider.dart';
 import '../../../services/api_service.dart';
-import '../../../widgets/common/birzeit_logo_mark.dart';
+import '../../../widgets/common/app_message.dart';
+import '../../../widgets/common/app_card.dart';
+import '../../../widgets/common/gradient_button.dart';
+import '../../../widgets/common/inline_back_button.dart';
+import '../../../widgets/common/page_intro_card.dart';
 
 class CreateEventScreen extends ConsumerStatefulWidget {
-  const CreateEventScreen({super.key});
+  final Event? event;
+
+  const CreateEventScreen({super.key, this.event});
 
   @override
   ConsumerState<CreateEventScreen> createState() => _CreateEventScreenState();
@@ -29,7 +39,46 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   String _targetAudience = 'all'; // students/employees/all
 
   bool _isSubmitting = false;
-  String? _error;
+
+  bool get _isEditing => widget.event != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final event = widget.event;
+    if (event == null) return;
+
+    _titleController.text = event.title;
+    _descriptionController.text = event.description ?? '';
+    _customLocationController.text = event.locationText ?? '';
+    _selectedDate = DateTime.tryParse(event.date);
+
+    final timeParts = event.time.split(':');
+    final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) : null;
+    final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) : null;
+    if (hour != null && minute != null) {
+      _selectedTime = TimeOfDay(hour: hour, minute: minute);
+    }
+
+    _targetAudience = switch (event.targetAudience) {
+      EventAudience.students => 'students',
+      EventAudience.employees => 'employees',
+      EventAudience.all => 'all',
+    };
+
+    if (event.locationRoomId != null &&
+        (event.locationText == null || event.locationText!.trim().isEmpty)) {
+      _selectedRoom = Room(
+        id: event.locationRoomId!,
+        name: event.roomNumber ?? 'Room ${event.locationRoomId}',
+        roomNumber: event.roomNumber,
+        x: event.x ?? 0,
+        y: event.y ?? 0,
+        floor: event.floor ?? 0,
+        type: 'room',
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -61,6 +110,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
 
     if (picked != null) {
+      if (!mounted) return;
       setState(() => _selectedDate = picked);
     }
   }
@@ -84,6 +134,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
 
     if (picked != null) {
+      if (!mounted) return;
       setState(() => _selectedTime = picked);
     }
   }
@@ -106,12 +157,22 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       ),
     );
 
+    if (!mounted) return;
     if (result != null) {
       setState(() {
         _selectedRoom = result;
-        // Selecting a room means we use DB location, so clear manual location.
         _customLocationController.clear();
       });
+    }
+  }
+
+  void _clearSelectedRoom() {
+    setState(() => _selectedRoom = null);
+  }
+
+  void _onCustomLocationChanged(String value) {
+    if (value.trim().isNotEmpty && _selectedRoom != null) {
+      setState(() => _selectedRoom = null);
     }
   }
 
@@ -119,28 +180,28 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     if (_selectedDate == null) {
-      setState(() => _error = 'Please pick a date');
+      AppMessage.warning('Please pick an event date.');
       return;
     }
     if (_selectedTime == null) {
-      setState(() => _error = 'Please pick a time');
+      AppMessage.warning('Please pick an event time.');
       return;
     }
-    if (_selectedRoom == null && _customLocationController.text.trim().isEmpty) {
-      setState(() => _error = 'Please pick a location');
+    if (_selectedRoom == null &&
+        _customLocationController.text.trim().isEmpty) {
+      AppMessage.warning('Please provide an event location.');
       return;
     }
 
     final auth = ref.read(authProvider);
     if (auth.token == null) {
-      setState(() => _error = 'Please sign in first');
+      AppMessage.warning('Please sign in before creating an event.');
       return;
     }
+    final isAdmin = auth.user?.isAdmin ?? false;
+    final manualLocation = _customLocationController.text.trim();
 
-    setState(() {
-      _isSubmitting = true;
-      _error = null;
-    });
+    setState(() => _isSubmitting = true);
 
     try {
       final api = ApiService();
@@ -150,169 +211,139 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       final timeStr =
           '${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}';
 
-      final result = await api.createEvent(
-        token: auth.token!,
-        title: _titleController.text.trim(),
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text.trim(),
-        date: dateStr,
-        time: timeStr,
-        locationRoomId: _selectedRoom?.id,
-        locationText: _customLocationController.text.trim().isEmpty
-            ? null
-            : _customLocationController.text.trim(),
-        targetAudience: _targetAudience,
-      );
+      final result = await (_isEditing
+              ? api.updateEvent(
+                  token: auth.token!,
+                  eventId: widget.event!.id,
+                  title: _titleController.text.trim(),
+                  description: _descriptionController.text.trim().isEmpty
+                      ? null
+                      : _descriptionController.text.trim(),
+                  date: dateStr,
+                  time: timeStr,
+                  locationRoomId:
+                      manualLocation.isEmpty ? _selectedRoom?.id : null,
+                  locationText: manualLocation.isEmpty ? null : manualLocation,
+                  targetAudience: _targetAudience,
+                )
+              : api.createEvent(
+                  token: auth.token!,
+                  title: _titleController.text.trim(),
+                  description: _descriptionController.text.trim().isEmpty
+                      ? null
+                      : _descriptionController.text.trim(),
+                  date: dateStr,
+                  time: timeStr,
+                  locationRoomId:
+                      manualLocation.isEmpty ? _selectedRoom?.id : null,
+                  locationText: manualLocation.isEmpty ? null : manualLocation,
+                  targetAudience: _targetAudience,
+                ))
+          .timeout(const Duration(seconds: 15));
 
-      // Refresh events list
+      if (!mounted) return;
       ref.invalidate(myEventsProvider);
       ref.invalidate(eventsProvider);
+      ref.invalidate(pendingEventsProvider);
+      ref.invalidate(eventsStatsProvider);
 
-      if (!mounted) return;
-
-      // Show success and pop
-      final message = result['message'] as String? ?? 'Event created';
-      await _showSubmissionMessage(message);
-      if (!mounted) return;
       context.pop();
+      AppMessage.success(
+        isAdmin
+            ? (result['message'] as String? ??
+                (_isEditing
+                    ? 'Event updated successfully.'
+                    : 'Event created successfully.'))
+            : _isEditing
+                ? 'Your changes were submitted for admin review.'
+                : 'Your event was submitted and will be reviewed by an admin before publishing.',
+      );
+    } on TimeoutException {
+      if (!mounted) return;
+      AppMessage.error(
+        'The request took too long. Please check your connection and try again.',
+      );
     } catch (e) {
-      setState(() {
-        _isSubmitting = false;
-        _error = e.toString();
-      });
+      if (!mounted) return;
+      AppMessage.error(e.toString());
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
-  }
-
-  Future<void> _showSubmissionMessage(String message) async {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isDismissible: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 16,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.info.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.info_outline,
-                        color: AppColors.info, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      message,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isAdmin = ref.watch(authProvider).user?.isAdmin ?? false;
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Create Event'),
-        actions: const [
-          Padding(
-            padding: EdgeInsets.only(right: 10),
-            child: BirzeitLogoMark(),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(
+            AppConstants.screenPadding,
+            8,
+            AppConstants.screenPadding,
+            16,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!isAdmin) _buildInfoBanner(),
-                const SizedBox(height: 16),
-                _buildTitleField(),
-                const SizedBox(height: 14),
-                _buildDescriptionField(),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(child: _buildDateField()),
-                    const SizedBox(width: 12),
-                    Expanded(child: _buildTimeField()),
-                  ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InlineBackButton(onPressed: () => context.pop()),
                 ),
-                const SizedBox(height: 14),
-                _buildRoomField(),
-                const SizedBox(height: 12),
-                _buildCustomLocationField(),
-                const SizedBox(height: 20),
-                _buildAudienceSelector(),
-                const SizedBox(height: 20),
-                if (_error != null) _buildError(_error!),
-                const SizedBox(height: 16),
+                const SizedBox(height: 6),
+                PageIntroCard(
+                  title: _isEditing ? 'Edit Event' : 'Create Event',
+                  subtitle: _isEditing
+                      ? 'Update the event details and save your changes.'
+                      : 'Add the event details and submit them for review.',
+                  icon: _isEditing
+                      ? Icons.edit_calendar_outlined
+                      : Icons.event_note_outlined,
+                ),
+                const SizedBox(height: AppConstants.sectionGap),
+                AppCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      _buildTitleField(),
+                      const SizedBox(height: AppConstants.sectionGap),
+                      _buildDescriptionField(),
+                      const SizedBox(height: AppConstants.sectionGap),
+                      Row(
+                        children: [
+                          Expanded(child: _buildDateField()),
+                          const SizedBox(width: AppConstants.sectionGap),
+                          Expanded(child: _buildTimeField()),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppConstants.sectionGap),
+                AppCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      _buildRoomField(),
+                      const SizedBox(height: AppConstants.sectionGap),
+                      _buildCustomLocationField(),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppConstants.sectionGap),
+                AppCard(
+                  padding: const EdgeInsets.all(12),
+                  child: _buildAudienceSelector(),
+                ),
+                const SizedBox(height: AppConstants.sectionGap),
                 _buildSubmitButton(),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppConstants.sectionGap),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildInfoBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.info.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.info_outline, color: AppColors.info, size: 20),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Your event will be reviewed by an admin before publishing',
-              style: TextStyle(color: AppColors.info, fontSize: 12),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -350,18 +381,15 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget _buildDateField() {
     return InkWell(
       onTap: _pickDate,
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(AppConstants.fieldRadius),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.cardBg,
-          borderRadius: BorderRadius.circular(30),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: _fieldBoxDecoration(),
         child: Row(
           children: [
             const Icon(Icons.calendar_today,
                 color: AppColors.primary, size: 18),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppConstants.itemGap),
             Text(
               _selectedDate == null
                   ? 'Date'
@@ -381,17 +409,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget _buildTimeField() {
     return InkWell(
       onTap: _pickTime,
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(AppConstants.fieldRadius),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.cardBg,
-          borderRadius: BorderRadius.circular(30),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: _fieldBoxDecoration(),
         child: Row(
           children: [
             const Icon(Icons.access_time, color: AppColors.primary, size: 18),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppConstants.itemGap),
             Text(
               _selectedTime == null ? 'Time' : _selectedTime!.format(context),
               style: TextStyle(
@@ -409,13 +434,10 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget _buildRoomField() {
     return InkWell(
       onTap: _pickRoom,
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(AppConstants.fieldRadius),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        decoration: BoxDecoration(
-          color: AppColors.cardBg,
-          borderRadius: BorderRadius.circular(30),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: _fieldBoxDecoration(),
         child: Row(
           children: [
             const Icon(Icons.location_on_outlined,
@@ -424,7 +446,7 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
             Expanded(
               child: Text(
                 _selectedRoom == null
-                    ? 'Location (pick a room)'
+                    ? 'Indoor location (optional)'
                     : '${_selectedRoom!.name} • Floor ${_selectedRoom!.floor}',
                 style: TextStyle(
                   color: _selectedRoom == null
@@ -433,7 +455,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, color: AppColors.textLight),
+            if (_selectedRoom != null)
+              IconButton(
+                tooltip: 'Clear indoor location',
+                onPressed: _clearSelectedRoom,
+                icon: const Icon(Icons.close, color: AppColors.error),
+              )
+            else
+              const Icon(Icons.chevron_right, color: AppColors.textLight),
           ],
         ),
       ),
@@ -443,21 +472,14 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
   Widget _buildCustomLocationField() {
     return TextFormField(
       controller: _customLocationController,
+      onChanged: _onCustomLocationChanged,
       maxLines: 2,
       decoration: const InputDecoration(
-        labelText: 'Or write custom location',
+        labelText: 'Outdoor / manual location (optional)',
         hintText: 'e.g., Main Courtyard, Library Entrance',
-        prefixIcon: Icon(Icons.edit_location_alt_outlined,
-            color: AppColors.primary),
+        prefixIcon:
+            Icon(Icons.edit_location_alt_outlined, color: AppColors.primary),
       ),
-      onChanged: (value) {
-        setState(() {
-          // If user starts typing custom location, use it and clear room pick.
-          if (value.trim().isNotEmpty) {
-            _selectedRoom = null;
-          }
-        });
-      },
     );
   }
 
@@ -494,12 +516,12 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
       child: GestureDetector(
         onTap: () => setState(() => _targetAudience = value),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
             color: isSelected
                 ? AppColors.primary.withValues(alpha: 0.15)
                 : AppColors.cardBg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppConstants.cardRadius),
             border: Border.all(
               color: isSelected ? AppColors.primary : Colors.transparent,
               width: 2,
@@ -529,50 +551,18 @@ class _CreateEventScreenState extends ConsumerState<CreateEventScreen> {
     );
   }
 
-  Widget _buildError(String error) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildSubmitButton() {
+    return GradientButton(
+      label: _isEditing ? 'Save Changes' : 'Submit Event',
+      loading: _isSubmitting,
+      onPressed: _isSubmitting ? null : _handleSubmit,
     );
   }
 
-  Widget _buildSubmitButton() {
-    return ElevatedButton(
-      onPressed: _isSubmitting ? null : _handleSubmit,
-      style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-      ),
-      child: _isSubmitting
-          ? const SizedBox(
-              height: 22,
-              width: 22,
-              child: CircularProgressIndicator(
-                color: Colors.white,
-                strokeWidth: 2.5,
-              ),
-            )
-          : const Text(
-              'Submit Event',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-    );
-  }
+  BoxDecoration _fieldBoxDecoration() => BoxDecoration(
+        color: AppColors.searchBg,
+        borderRadius: BorderRadius.circular(AppConstants.fieldRadius),
+      );
 }
 
 // ============================================
@@ -628,7 +618,10 @@ class _RoomPickerSheetState extends ConsumerState<_RoomPickerSheet> {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: isSelected ? AppColors.primary : AppColors.cardBg,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isSelected ? AppColors.primary : AppColors.border,
+                    ),
                   ),
                   child: Text(
                     'Floor ${floor.floor}',
@@ -660,29 +653,34 @@ class _RoomPickerSheetState extends ConsumerState<_RoomPickerSheet> {
 
               return ListView.separated(
                 controller: widget.scrollController,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 itemCount: eventRooms.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, i) {
                   final room = eventRooms[i];
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor:
-                          AppColors.primary.withValues(alpha: 0.15),
-                      child: Icon(
-                        _getIconForType(room.type),
-                        color: AppColors.primary,
-                        size: 20,
-                      ),
-                    ),
-                    title: Text(
-                      room.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(room.typeLabel),
-                    trailing: const Icon(Icons.chevron_right,
-                        color: AppColors.textLight),
+                  return AppCard(
+                    padding: EdgeInsets.zero,
+                    radius: 18,
+                    shadow: AppColors.e1,
                     onTap: () => Navigator.of(context).pop(room),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.15),
+                        child: Icon(
+                          _getIconForType(room.type),
+                          color: AppColors.primary,
+                          size: 20,
+                        ),
+                      ),
+                      title: Text(
+                        room.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: Text(room.typeLabel),
+                      trailing: const Icon(Icons.chevron_right,
+                          color: AppColors.textLight),
+                    ),
                   );
                 },
               );

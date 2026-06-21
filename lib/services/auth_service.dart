@@ -56,7 +56,6 @@ class AuthService {
     required String password,
     required String fullName,
     String? studentId,
-    required String userType,
   }) async {
     try {
       final response = await _dio.post(
@@ -67,7 +66,6 @@ class AuthService {
           'password': password,
           'full_name': fullName,
           'student_id': studentId,
-          'user_type': userType,
         },
       );
       return response.data as Map<String, dynamic>;
@@ -199,7 +197,7 @@ class AuthService {
   // ============================================
   // Google Sign-In
   // ============================================
-  Future<AuthResult?> signInWithGoogle({String userType = 'guest'}) async {
+  Future<AuthResult?> signInWithGoogle() async {
     try {
       // Step 1: Show Google sign-in dialog
       final GoogleSignInAccount? account = await _googleSignIn.signIn();
@@ -220,10 +218,7 @@ class AuthService {
       // Step 3: Send token to our backend
       final response = await _dio.post(
         '/google-login',
-        data: {
-          'id_token': idToken,
-          'user_type': userType,
-        },
+        data: {'id_token': idToken},
       );
 
       final data = response.data as Map<String, dynamic>;

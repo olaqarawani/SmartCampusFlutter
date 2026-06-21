@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../widgets/common/app_header.dart';
 
 class _RefreshEvent {
   final int index;
@@ -160,7 +161,8 @@ class _Test8RefreshCacheBehaviorScreenState
 
       // Step 4: Was data actually different from BEFORE the reset?
       // (This is the key question: resetFreshnessGate bypasses this check)
-      final wasActuallyNew = prevSignature == null || newSignature != prevSignature;
+      final wasActuallyNew =
+          prevSignature == null || newSignature != prevSignature;
 
       // Step 5: Compute delta stats
       int newBssids = 0;
@@ -315,10 +317,8 @@ class _Test8RefreshCacheBehaviorScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 8: Refresh vs Cache'),
-        backgroundColor: Colors.indigo,
-      ),
+      appBar: const AppHeader(
+          title: 'Test 8: Refresh vs Cache', showBackButton: true),
       body: Column(
         children: [
           // Verdict
@@ -391,8 +391,7 @@ class _Test8RefreshCacheBehaviorScreenState
                                 width: 16,
                                 height: 16,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white))
+                                    strokeWidth: 2, color: Colors.white))
                             : const Icon(Icons.refresh),
                         label: const Text('REFRESH NOW'),
                         style: ElevatedButton.styleFrom(
@@ -421,7 +420,9 @@ class _Test8RefreshCacheBehaviorScreenState
                   Row(
                     children: [
                       const SizedBox(
-                          width: 110, child: Text('Auto interval:', style: TextStyle(fontSize: 12))),
+                          width: 110,
+                          child: Text('Auto interval:',
+                              style: TextStyle(fontSize: 12))),
                       Expanded(
                         child: Slider(
                           value: _autoIntervalSec.toDouble(),
@@ -483,8 +484,7 @@ class _Test8RefreshCacheBehaviorScreenState
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Refresh History (newest first):',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 13),
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 ),
               ),
             ),
@@ -495,10 +495,8 @@ class _Test8RefreshCacheBehaviorScreenState
               itemCount: _events.length,
               itemBuilder: (_, i) {
                 final e = _events[i];
-                final color =
-                    e.wasActuallyNew ? Colors.green : Colors.orange;
-                final timeStr =
-                    '${e.time.hour.toString().padLeft(2, '0')}:'
+                final color = e.wasActuallyNew ? Colors.green : Colors.orange;
+                final timeStr = '${e.time.hour.toString().padLeft(2, '0')}:'
                     '${e.time.minute.toString().padLeft(2, '0')}:'
                     '${e.time.second.toString().padLeft(2, '0')}';
 
@@ -507,8 +505,7 @@ class _Test8RefreshCacheBehaviorScreenState
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.08),
-                    border:
-                        Border(left: BorderSide(color: color, width: 4)),
+                    border: Border(left: BorderSide(color: color, width: 4)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Column(
@@ -519,8 +516,7 @@ class _Test8RefreshCacheBehaviorScreenState
                           Text(
                             '#${e.index} @ $timeStr',
                             style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13),
+                                fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                           const SizedBox(width: 8),
                           Container(
@@ -569,13 +565,10 @@ class _Test8RefreshCacheBehaviorScreenState
 
   Widget _statBox(String label, String value, Color color) => Column(
         children: [
-          Text(label,
-              style: const TextStyle(fontSize: 10, color: Colors.grey)),
+          Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey)),
           Text(value,
               style: TextStyle(
-                  fontSize: 18,
-                  color: color,
-                  fontWeight: FontWeight.bold)),
+                  fontSize: 18, color: color, fontWeight: FontWeight.bold)),
         ],
       );
 }

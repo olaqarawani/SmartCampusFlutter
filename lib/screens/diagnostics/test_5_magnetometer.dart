@@ -1,4 +1,4 @@
-﻿// screens/diagnostics/test_5_magnetometer.dart
+// screens/diagnostics/test_5_magnetometer.dart
 //
 // Ø§Ø®ØªØ¨Ø§Ø± #5: ØªØ´Ø®ÙŠØµ Ø¹Ù…ÙŠÙ‚ Ù„Ù„Ù€ Magnetometer
 //
@@ -24,6 +24,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../../widgets/common/app_header.dart';
 
 class _MagSample {
   final DateTime time;
@@ -98,8 +99,8 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
         },
       );
     } on PlatformException catch (e) {
-      setState(() => _platformError =
-          'PlatformException: ${e.code} â€” ${e.message}');
+      setState(() =>
+          _platformError = 'PlatformException: ${e.code} â€” ${e.message}');
     } catch (e) {
       setState(() => _platformError = 'Error: $e');
     }
@@ -145,7 +146,8 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
       return (
         verdict: 'ðŸ”´ SENSOR ERROR',
         color: Colors.red,
-        details: 'Ø§Ù„Ù†Ø¸Ø§Ù… Ø±ÙØ¶ Ø§Ù„ÙˆØµÙˆÙ„ Ù„Ù„Ù€ magnetometer:\n$_platformError',
+        details:
+            'Ø§Ù„Ù†Ø¸Ø§Ù… Ø±ÙØ¶ Ø§Ù„ÙˆØµÙˆÙ„ Ù„Ù„Ù€ magnetometer:\n$_platformError',
         tips: [
           'Ø§Ù„Ø¬Ù‡Ø§Ø² Ù‚Ø¯ Ù„Ø§ ÙŠØ¯Ø¹Ù… magnetometer',
           'Ø¬Ø±Ø¨ Ø¥Ø¹Ø§Ø¯Ø© ØªØ´ØºÙŠÙ„ Ø§Ù„Ø¬Ù‡Ø§Ø²',
@@ -157,13 +159,13 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
       return (
         verdict: 'â³ NO DATA YET',
         color: Colors.grey,
-        details: 'Ù„Ù… ØªØµÙ„ Ø£ÙŠ Ø¹ÙŠÙ†Ø§Øª Ø¨Ø¹Ø¯. Ø§Ù†ØªØ¸Ø± 2-3 Ø«ÙˆØ§Ù†...',
+        details:
+            'Ù„Ù… ØªØµÙ„ Ø£ÙŠ Ø¹ÙŠÙ†Ø§Øª Ø¨Ø¹Ø¯. Ø§Ù†ØªØ¸Ø± 2-3 Ø«ÙˆØ§Ù†...',
         tips: []
       );
     }
 
-    final pctZero =
-        (_samplesZero / _samplesReceived * 100).round();
+    final pctZero = (_samplesZero / _samplesReceived * 100).round();
 
     if (pctZero > 95) {
       return (
@@ -234,10 +236,8 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
                 0.001);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 5: Magnetometer'),
-        backgroundColor: Colors.teal,
-      ),
+      appBar:
+          const AppHeader(title: 'Test 5: Magnetometer', showBackButton: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -307,12 +307,12 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
                     _statRow(
                         'Sampling rate', '${ratePerSec.toStringAsFixed(1)} Hz'),
                     if (_samplesWithValue > 0) ...[
-                      _statRow('Min magnitude',
-                          '${_minMag.toStringAsFixed(2)} Î¼T'),
-                      _statRow('Max magnitude',
-                          '${_maxMag.toStringAsFixed(2)} Î¼T'),
-                      _statRow('Avg magnitude',
-                          '${_avgMag.toStringAsFixed(2)} Î¼T'),
+                      _statRow(
+                          'Min magnitude', '${_minMag.toStringAsFixed(2)} Î¼T'),
+                      _statRow(
+                          'Max magnitude', '${_maxMag.toStringAsFixed(2)} Î¼T'),
+                      _statRow(
+                          'Avg magnitude', '${_avgMag.toStringAsFixed(2)} Î¼T'),
                     ],
                   ],
                 ),
@@ -383,7 +383,8 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('ðŸ” ÙƒÙŠÙ ØªØªØ£ÙƒØ¯ Ø¥Ø°Ø§ Ø§Ù„Ù€ Magnetometer Ù…ÙˆØ¬ÙˆØ¯ hardware:',
+                    Text(
+                        'ðŸ” ÙƒÙŠÙ ØªØªØ£ÙƒØ¯ Ø¥Ø°Ø§ Ø§Ù„Ù€ Magnetometer Ù…ÙˆØ¬ÙˆØ¯ hardware:',
                         style: TextStyle(
                             fontSize: 13, fontWeight: FontWeight.bold)),
                     SizedBox(height: 6),
@@ -452,4 +453,3 @@ class _Test5MagnetometerScreenState extends State<Test5MagnetometerScreen> {
     );
   }
 }
-

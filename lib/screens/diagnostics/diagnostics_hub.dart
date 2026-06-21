@@ -3,6 +3,10 @@
 // شاشة رئيسية تجمع كل اختبارات التشخيص
 
 import 'package:flutter/material.dart';
+import '../../config/app_colors.dart';
+import '../../config/app_constants.dart';
+import '../../widgets/common/app_header.dart';
+import '../../widgets/common/app_card.dart';
 import 'test_1_raw_sensors.dart';
 import 'test_2_step_detection.dart';
 import 'test_3_wifi_scan.dart';
@@ -12,6 +16,11 @@ import 'test_6_wifi_cache_period.dart';
 import 'test_7_pdr_drift.dart';
 import 'test_8_refresh_cache_behavior.dart';
 import 'test_9_pdr_heading.dart';
+import 'test_10_heading_map_calibration.dart';
+import 'test_11_pdr_step_movement.dart';
+import 'test_12_fusion.dart';
+import 'test_13_heading_directions.dart';
+import 'test_14_heading_validation.dart';
 
 class DiagnosticsHubScreen extends StatelessWidget {
   const DiagnosticsHubScreen({super.key});
@@ -19,12 +28,15 @@ class DiagnosticsHubScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('🔬 Diagnostics'),
-        backgroundColor: Colors.indigo,
-      ),
+      backgroundColor: AppColors.background,
+      appBar: const AppHeader(title: 'Diagnostics', showBackButton: true),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(
+          AppConstants.screenPadding,
+          8,
+          AppConstants.screenPadding,
+          16,
+        ),
         children: [
           const Card(
             color: Color(0xFFFFF3CD),
@@ -35,8 +47,7 @@ class DiagnosticsHubScreen extends StatelessWidget {
                 children: [
                   Text(
                     '📋 خطة الاختبار',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   SizedBox(height: 8),
                   Text(
@@ -63,8 +74,7 @@ class DiagnosticsHubScreen extends StatelessWidget {
             context,
             number: '1',
             title: 'Raw Sensors Viewer',
-            description:
-                'اعرض accelerometer / magnetometer / gyroscope خام. '
+            description: 'اعرض accelerometer / magnetometer / gyroscope خام. '
                 'لاختبار: هل الحساسات تشتغل أصلاً؟ كم noise floor؟',
             color: Colors.blue,
             icon: Icons.sensors,
@@ -85,8 +95,7 @@ class DiagnosticsHubScreen extends StatelessWidget {
             context,
             number: '3',
             title: 'WiFi Scan + Stale Detection',
-            description:
-                'اعمل WiFi scans متتالية وشوف الـ signature. '
+            description: 'اعمل WiFi scans متتالية وشوف الـ signature. '
                 'هل Android يرجع cached results؟ كم %؟',
             color: Colors.purple,
             icon: Icons.wifi_find,
@@ -107,8 +116,7 @@ class DiagnosticsHubScreen extends StatelessWidget {
             context,
             number: '5',
             title: '🧲 Magnetometer Deep Diagnostic',
-            description:
-                'يشخّص لماذا الـ magnetometer لا يعمل. يخبرك إذا كان '
+            description: 'يشخّص لماذا الـ magnetometer لا يعمل. يخبرك إذا كان '
                 'الـ hardware موجود ولا، أو يحتاج calibration.',
             color: Colors.teal,
             icon: Icons.compass_calibration,
@@ -118,8 +126,7 @@ class DiagnosticsHubScreen extends StatelessWidget {
             context,
             number: '6',
             title: '⏱️ WiFi Cache Refresh Period',
-            description:
-                'يقيس بالضبط: كل كم ثانية ترجع scan جديدة من Android؟ '
+            description: 'يقيس بالضبط: كل كم ثانية ترجع scan جديدة من Android؟ '
                 'يكتشف pattern الـ throttling.',
             color: Colors.cyan,
             icon: Icons.timer,
@@ -151,12 +158,65 @@ class DiagnosticsHubScreen extends StatelessWidget {
             context,
             number: '9',
             title: '🧭 PDR Heading Diagnostic',
-            description:
-                'يعرض الـ compass heading والـ phone orientation. '
+            description: 'يعرض الـ compass heading والـ phone orientation. '
                 'يشخّص لماذا PDR أعمى عن الاتجاه وهل الـ magnetometer موثوق.',
             color: Colors.deepPurple,
             icon: Icons.explore,
             target: const Test9PdrHeadingScreen(),
+          ),
+          _testCard(
+            context,
+            number: '10',
+            title: '🧭 Heading → Map Calibration',
+            description:
+                'عايري اتجاه البوصلة مع اتجاه الخريطة (map-north offset) واحفظيه. '
+                'بعدها سهم المستخدم يوجّه صح على الخريطة. (إصلاح أساسي للاتجاه)',
+            color: Colors.deepPurple,
+            icon: Icons.explore,
+            target: const Test10HeadingMapCalibrationScreen(),
+          ),
+          _testCard(
+            context,
+            number: '11',
+            title: '👟 PDR Step Movement',
+            description:
+                'كل خطوة: step length، heading، Δx/Δy، حركة بالبكسل، الموقع الجديد. '
+                'يبيّن هل الـ marker يتحرك بسبب PDR فعلاً.',
+            color: Colors.green,
+            icon: Icons.directions_walk,
+            target: const Test11PdrStepMovementScreen(),
+          ),
+          _testCard(
+            context,
+            number: '12',
+            title: '🔀 PDR ⊕ Wi-Fi Fusion',
+            description:
+                'الموقع الأولي من Wi-Fi، موقع PDR، GNN top-5، المسافة لكل باب، '
+                'والغرفة المختارة ولماذا + fresh/cached.',
+            color: Colors.deepOrange,
+            icon: Icons.alt_route,
+            target: const Test12FusionScreen(),
+          ),
+          _testCard(
+            context,
+            number: '13',
+            title: '🧭 8-Direction Heading Calibration',
+            description:
+                'وجّهي الهاتف لكل اتجاه (Up/Down/Left/Right + الأقطار) واحفظي. '
+                'يبني جدول تصحيح للبوصلة ويستخدمه في كل مكان (سهم + PDR).',
+            color: Colors.deepPurple,
+            icon: Icons.explore,
+            target: const Test13HeadingDirectionsScreen(),
+          ),
+          _testCard(
+            context,
+            number: '14',
+            title: '✅ Heading Validation',
+            description: 'بعد Test 13: تحقّقي من دقة الاتجاه المصحّح لكل اتجاه '
+                '(PASS/WARN/FAIL) + ملخّص وتشخيص (offset عام أو إعادة معايرة).',
+            color: Colors.teal,
+            icon: Icons.checklist,
+            target: const Test14HeadingValidationScreen(),
           ),
           const SizedBox(height: 16),
           const Card(
@@ -196,15 +256,17 @@ class DiagnosticsHubScreen extends StatelessWidget {
     required IconData icon,
     required Widget target,
   }) {
-    return Card(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
+      padding: EdgeInsets.zero,
+      radius: AppConstants.cardRadius,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => target),
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(AppConstants.cardRadius),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               Container(

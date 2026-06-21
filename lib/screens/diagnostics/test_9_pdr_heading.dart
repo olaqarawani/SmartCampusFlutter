@@ -19,13 +19,13 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+import '../../widgets/common/app_header.dart';
 
 class Test9PdrHeadingScreen extends StatefulWidget {
   const Test9PdrHeadingScreen({super.key});
 
   @override
-  State<Test9PdrHeadingScreen> createState() =>
-      _Test9PdrHeadingScreenState();
+  State<Test9PdrHeadingScreen> createState() => _Test9PdrHeadingScreenState();
 }
 
 class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
@@ -91,8 +91,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
         _mX = e.x;
         _mY = e.y;
         _mZ = e.z;
-        _magneticFieldStrength =
-            sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+        _magneticFieldStrength = sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
         _magAvailable = true;
         _updateHeading();
       },
@@ -110,8 +109,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
         _gY = e.y;
         _gZ = e.z;
         // Magnitude in rad/s → convert to deg/s
-        _gyroDps =
-            sqrt(e.x * e.x + e.y * e.y + e.z * e.z) * 180.0 / pi;
+        _gyroDps = sqrt(e.x * e.x + e.y * e.y + e.z * e.z) * 180.0 / pi;
         if (mounted) setState(() {});
       },
       onError: (_) {
@@ -136,8 +134,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
     final gzN = _aZ / gravNorm;
 
     // Phone tilt from vertical (0° = phone perfectly upright)
-    _tiltAngleDeg =
-        acos(gzN.clamp(-1.0, 1.0)) * 180.0 / pi;
+    _tiltAngleDeg = acos(gzN.clamp(-1.0, 1.0)) * 180.0 / pi;
 
     // Tilt-compensated heading
     final pitch = atan2(gxN, sqrt(gyN * gyN + gzN * gzN));
@@ -180,8 +177,12 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
   // Signed angular difference: result in -180 to +180
   double _angleDiff(double a, double b) {
     double d = a - b;
-    while (d > 180) { d -= 360; }
-    while (d < -180) { d += 360; }
+    while (d > 180) {
+      d -= 360;
+    }
+    while (d < -180) {
+      d += 360;
+    }
     return d;
   }
 
@@ -221,15 +222,31 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
 
   String _phoneOrientation() {
     if (_tiltAngleDeg < 20) return 'Flat (horizontal) 📱↔';
-    if (_tiltAngleDeg < 55) return 'Tilted ${_tiltAngleDeg.toStringAsFixed(0)}° 📱↗';
+    if (_tiltAngleDeg < 55) {
+      return 'Tilted ${_tiltAngleDeg.toStringAsFixed(0)}° 📱↗';
+    }
     if (_tiltAngleDeg < 80) return 'Nearly vertical 📱↑';
     return 'Vertical (portrait/pocket) 📱↑';
   }
 
   String _directionName(double deg) {
     const dirs = [
-      'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
-      'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'
+      'N',
+      'NNE',
+      'NE',
+      'ENE',
+      'E',
+      'ESE',
+      'SE',
+      'SSE',
+      'S',
+      'SSW',
+      'SW',
+      'WSW',
+      'W',
+      'WNW',
+      'NW',
+      'NNW'
     ];
     final idx = ((deg + 11.25) / 22.5).floor() % 16;
     return dirs[idx];
@@ -251,10 +268,8 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
     final status = _magneticStatus();
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 9: PDR Heading'),
-        backgroundColor: Colors.deepPurple,
-      ),
+      appBar:
+          const AppHeader(title: 'Test 9: PDR Heading', showBackButton: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -399,8 +414,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                 'Z': _aZ,
               },
               unit: 'm/s²',
-              extraInfo:
-                  'Phone orientation: ${_phoneOrientation()}\n'
+              extraInfo: 'Phone orientation: ${_phoneOrientation()}\n'
                   'Tilt from vertical: ${_tiltAngleDeg.toStringAsFixed(1)}°'
                   '${_tiltAngleDeg > 50 ? '  ⚠️ تمايل كبير يؤثر على دقة الـ compass' : ''}',
             ),
@@ -415,11 +429,10 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                 'Z (yaw)': _gZ,
               },
               unit: 'rad/s',
-              extraInfo:
-                  !_gyroAvailable
-                      ? '❌ Gyroscope غير متاح'
-                      : 'Angular speed: ${_gyroDps.toStringAsFixed(1)} °/s'
-                          '${_gyroDps > 20 ? '  ← يتحرك/يدور' : '  ← ثابت'}',
+              extraInfo: !_gyroAvailable
+                  ? '❌ Gyroscope غير متاح'
+                  : 'Angular speed: ${_gyroDps.toStringAsFixed(1)} °/s'
+                      '${_gyroDps > 20 ? '  ← يتحرك/يدور' : '  ← ثابت'}',
             ),
 
             const SizedBox(height: 12),
@@ -498,8 +511,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                 'Heading σ: ${_headingStdDev.toStringAsFixed(1)}°\n'
                 'Gyro: ${_gyroDps.toStringAsFixed(1)} °/s\n'
                 'Status: $status',
-                style: const TextStyle(
-                    fontFamily: 'monospace', fontSize: 11),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
               ),
             ),
           ],
@@ -542,8 +554,8 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                 ),
                 if (statusText != null && statusColor != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 4),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.15),
                       border: Border.all(color: statusColor),
@@ -566,8 +578,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(warning,
-                    style:
-                        const TextStyle(color: Colors.red, fontSize: 11)),
+                    style: const TextStyle(color: Colors.red, fontSize: 11)),
               ),
             const SizedBox(height: 8),
             ...values.entries.map((e) => Padding(
@@ -578,8 +589,7 @@ class _Test9PdrHeadingScreenState extends State<Test9PdrHeadingScreen> {
                           width: 110,
                           child: Text(e.key,
                               style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 12))),
+                                  fontFamily: 'monospace', fontSize: 12))),
                       Text(
                         e.value.toStringAsFixed(2),
                         style: const TextStyle(
@@ -659,8 +669,7 @@ class _CompassPainter extends CustomPainter {
 
     // Cardinal marks
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
-    for (final entry in {'N': 0.0, 'E': 90.0, 'S': 180.0, 'W': 270.0}
-        .entries) {
+    for (final entry in {'N': 0.0, 'E': 90.0, 'S': 180.0, 'W': 270.0}.entries) {
       final angle = (entry.value - heading) * pi / 180.0;
       final pos = Offset(
         center.dx + (radius - 14) * sin(angle),

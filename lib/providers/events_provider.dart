@@ -18,7 +18,8 @@ final eventsProvider = FutureProvider<List<Event>>((ref) async {
     if (type == 'employee') target = 'employees';
   }
 
-  return api.getEvents(target: target);
+  final events = await api.getEvents(target: target);
+  return events.where((event) => event.isPubliclyVisible).toList();
 });
 
 // ============================================
@@ -29,7 +30,8 @@ final myEventsProvider = FutureProvider<List<Event>>((ref) async {
   final auth = ref.watch(authProvider);
 
   if (auth.token == null) return [];
-  return api.getMyEvents(auth.token!);
+  final events = await api.getMyEvents(auth.token!);
+  return events.where((event) => !event.hasEnded).toList();
 });
 
 // ============================================
@@ -42,7 +44,8 @@ final pendingEventsProvider = FutureProvider<List<Event>>((ref) async {
   if (auth.token == null || !(auth.user?.isAdmin ?? false)) {
     return [];
   }
-  return api.getPendingEvents(auth.token!);
+  final events = await api.getPendingEvents(auth.token!);
+  return events.where((event) => !event.hasEnded).toList();
 });
 
 // ============================================

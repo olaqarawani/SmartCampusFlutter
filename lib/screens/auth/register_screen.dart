@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/common/app_message.dart';
+import '../../widgets/common/page_intro_card.dart';
+import 'auth_navigation.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -18,9 +21,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _fullNameController = TextEditingController();
-  final _studentIdController = TextEditingController();
 
-  String _userType = 'guest'; // student, employee, guest
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
 
@@ -31,7 +32,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _fullNameController.dispose();
-    _studentIdController.dispose();
     super.dispose();
   }
 
@@ -43,17 +43,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           email: _emailController.text.trim(),
           password: _passwordController.text,
           fullName: _fullNameController.text.trim(),
-          studentId: _studentIdController.text.trim().isEmpty
-              ? null
-              : _studentIdController.text.trim(),
-          userType: _userType,
         );
 
     if (!mounted) return;
 
     if (result != null) {
-      // Navigate to verification screen
       context.push('/verify-email', extra: _emailController.text.trim());
+      AppMessage.success('Account created. Please verify your email.');
+    } else {
+      AppMessage.error(
+        ref.read(authProvider).error ?? 'Unable to create the account.',
+      );
     }
   }
 
@@ -62,48 +62,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final authState = ref.watch(authProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.pop(),
-        ),
-      ),
+      backgroundColor: AppColors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 24),
-                _buildUserTypeSelector(),
-                const SizedBox(height: 20),
-                _buildFullNameField(),
-                const SizedBox(height: 14),
-                _buildUsernameField(),
-                const SizedBox(height: 14),
-                _buildEmailField(),
-                const SizedBox(height: 14),
-                if (_userType == 'student') ...[
-                  _buildStudentIdField(),
-                  const SizedBox(height: 14),
-                ],
-                _buildPasswordField(),
-                const SizedBox(height: 14),
-                _buildConfirmPasswordField(),
-                const SizedBox(height: 16),
-                if (authState.error != null) _buildError(authState.error!),
-                const SizedBox(height: 8),
-                _buildRegisterButton(authState.isLoading),
-                const SizedBox(height: 16),
-                _buildLoginLink(),
-                const SizedBox(height: 24),
-              ],
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const PageIntroCard(
+                      title: 'Create account',
+                      subtitle: 'Please enter your details',
+                      icon: Icons.person_add_alt_1_outlined,
+                    ),
+                    const SizedBox(height: 28),
+                    _labeledField('Full name', _buildFullNameField()),
+                    _labeledField('Username', _buildUsernameField()),
+                    _labeledField('Your email', _buildEmailField()),
+                    _labeledField('Password', _buildPasswordField()),
+                    _labeledField(
+                      'Repeat password',
+                      _buildConfirmPasswordField(),
+                      bottomSpacing: 28,
+                    ),
+                    _buildRegisterButton(authState.isLoading),
+                    const SizedBox(height: 24),
+                    _buildLoginLink(),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -111,94 +103,27 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  Widget _buildHeader() {
-    return const Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Create Account',
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        SizedBox(height: 4),
-        Text(
-          'Sign up to get started',
-          style: TextStyle(
-            fontSize: 14,
-            color: AppColors.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildUserTypeSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 8, bottom: 8),
-          child: Text(
-            'I am a:',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
+  Widget _labeledField(
+    String label,
+    Widget field, {
+    double bottomSpacing = 14,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomSpacing),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
           ),
-        ),
-        Row(
-          children: [
-            _typeOption('student', 'Student', Icons.school_outlined),
-            const SizedBox(width: 8),
-            _typeOption('employee', 'Employee', Icons.work_outline),
-            const SizedBox(width: 8),
-            _typeOption('guest', 'Guest', Icons.person_outline),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _typeOption(String value, String label, IconData icon) {
-    final isSelected = _userType == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _userType = value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.15)
-                : AppColors.cardBg,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : Colors.transparent,
-              width: 2,
-            ),
-          ),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                color: isSelected ? AppColors.primary : AppColors.textLight,
-                size: 24,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color:
-                      isSelected ? AppColors.primary : AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
+          const SizedBox(height: 7),
+          field,
+        ],
       ),
     );
   }
@@ -206,9 +131,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget _buildFullNameField() {
     return TextFormField(
       controller: _fullNameController,
-      decoration: const InputDecoration(
-        hintText: 'Full Name',
-        prefixIcon: Icon(Icons.badge_outlined, color: AppColors.primary),
+      decoration: _fieldDecoration(
+        hintText: 'Enter your full name',
+        suffixIcon:
+            const Icon(Icons.badge_outlined, color: AppColors.textLight),
       ),
       validator: (value) {
         if (value == null || value.trim().length < 2) {
@@ -222,9 +148,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget _buildUsernameField() {
     return TextFormField(
       controller: _usernameController,
-      decoration: const InputDecoration(
-        hintText: 'Username',
-        prefixIcon: Icon(Icons.alternate_email, color: AppColors.primary),
+      decoration: _fieldDecoration(
+        hintText: 'Choose a username',
+        suffixIcon:
+            const Icon(Icons.alternate_email, color: AppColors.textLight),
       ),
       validator: (value) {
         if (value == null || value.trim().length < 3) {
@@ -239,11 +166,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return TextFormField(
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
-      decoration: InputDecoration(
-        hintText: _userType == 'student' || _userType == 'employee'
-            ? 'University Email (@birzeit.edu)'
-            : 'Email',
-        prefixIcon: const Icon(Icons.email_outlined, color: AppColors.primary),
+      decoration: _fieldDecoration(
+        hintText: 'Enter your email',
+        suffixIcon:
+            const Icon(Icons.email_outlined, color: AppColors.textLight),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -252,24 +178,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (!value.contains('@') || !value.contains('.')) {
           return 'Please enter a valid email';
         }
-        if ((_userType == 'student' || _userType == 'employee') &&
-            !value.toLowerCase().endsWith('@birzeit.edu') &&
-            !value.toLowerCase().endsWith('@student.birzeit.edu')) {
-          return 'Must be a @birzeit.edu email';
-        }
         return null;
       },
-    );
-  }
-
-  Widget _buildStudentIdField() {
-    return TextFormField(
-      controller: _studentIdController,
-      keyboardType: TextInputType.number,
-      decoration: const InputDecoration(
-        hintText: 'Student ID (optional)',
-        prefixIcon: Icon(Icons.numbers, color: AppColors.primary),
-      ),
     );
   }
 
@@ -277,9 +187,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return TextFormField(
       controller: _passwordController,
       obscureText: _obscurePassword,
-      decoration: InputDecoration(
-        hintText: 'Password',
-        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primary),
+      decoration: _fieldDecoration(
+        hintText: 'Enter your password',
         suffixIcon: IconButton(
           icon: Icon(
             _obscurePassword ? Icons.visibility_off : Icons.visibility,
@@ -303,9 +212,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return TextFormField(
       controller: _confirmPasswordController,
       obscureText: _obscureConfirmPassword,
-      decoration: InputDecoration(
-        hintText: 'Confirm Password',
-        prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primary),
+      decoration: _fieldDecoration(
+        hintText: 'Repeat your password',
         suffixIcon: IconButton(
           icon: Icon(
             _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
@@ -325,25 +233,34 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 
-  Widget _buildError(String error) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+  InputDecoration _fieldDecoration({
+    required String hintText,
+    Widget? suffixIcon,
+  }) {
+    const radius = BorderRadius.all(Radius.circular(12));
+    const emptyBorder = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: BorderSide.none,
+    );
+    return InputDecoration(
+      hintText: hintText,
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: AppColors.searchBg,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: emptyBorder,
+      enabledBorder: emptyBorder,
+      focusedBorder: const OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: AppColors.primary, width: 1.4),
       ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ),
-        ],
+      errorBorder: const OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: AppColors.error),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: AppColors.error, width: 1.4),
       ),
     );
   }
@@ -352,7 +269,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return ElevatedButton(
       onPressed: isLoading ? null : _handleRegister,
       style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 18),
+        minimumSize: const Size.fromHeight(54),
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        elevation: 7,
+        shadowColor: AppColors.primary.withValues(alpha: 0.32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
       ),
       child: isLoading
           ? const SizedBox(
@@ -371,20 +294,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Widget _buildLoginLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
       children: [
         const Text(
-          'Already have an account? ',
-          style: TextStyle(color: AppColors.textSecondary),
+          'Already have an account?',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
         ),
-        GestureDetector(
-          onTap: () => context.pop(),
-          child: const Text(
-            'Sign In',
-            style: TextStyle(
-              color: AppColors.primary,
-              fontWeight: FontWeight.bold,
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: TextButton(
+            onPressed: () => returnToLogin(context),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              backgroundColor: AppColors.primaryLight.withValues(alpha: 0.58),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: const Text(
+              'Sign In',
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),

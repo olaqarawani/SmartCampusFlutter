@@ -20,6 +20,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/common/app_header.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../config/app_constants.dart';
@@ -90,8 +91,8 @@ class _Test4LocalizationRepeatScreenState
     }
     _sessionId = DateTime.now().millisecondsSinceEpoch.toString();
     try {
-      await _dio.post('/reset_session',
-          queryParameters: {'session_id': _sessionId});
+      await _dio
+          .post('/reset_session', queryParameters: {'session_id': _sessionId});
     } catch (_) {}
 
     setState(() {
@@ -167,7 +168,8 @@ class _Test4LocalizationRepeatScreenState
       setState(() {
         _results.insert(0, r);
         if (_results.length > 25) _results.removeLast();
-        _status = '✓ #$_idx: ${r.location} (${r.confidence.toStringAsFixed(2)})';
+        _status =
+            '✓ #$_idx: ${r.location} (${r.confidence.toStringAsFixed(2)})';
       });
     } catch (e) {
       setState(() => _status = '❌ Error: ${e.toString().split("\n").first}');
@@ -222,10 +224,8 @@ class _Test4LocalizationRepeatScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 4: Localization Repeat'),
-        backgroundColor: Colors.deepOrange,
-      ),
+      appBar: const AppHeader(
+          title: 'Test 4: Localization Repeat', showBackButton: true),
       body: Column(
         children: [
           Container(
@@ -325,8 +325,8 @@ class _Test4LocalizationRepeatScreenState
                       Row(
                         children: [
                           Text('#${r.index} @ $timeStr',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold)),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
                           const Spacer(),
                           Text('F${r.floor}',
                               style: const TextStyle(
@@ -347,8 +347,8 @@ class _Test4LocalizationRepeatScreenState
                           ),
                           const SizedBox(width: 4),
                           const Text('raw: ',
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.grey)),
+                              style:
+                                  TextStyle(fontSize: 11, color: Colors.grey)),
                           Text(r.rawZone,
                               style: const TextStyle(
                                   fontFamily: 'monospace', fontSize: 12)),
@@ -364,8 +364,8 @@ class _Test4LocalizationRepeatScreenState
                           ),
                           const SizedBox(width: 4),
                           const Text('out: ',
-                              style: TextStyle(
-                                  fontSize: 11, color: Colors.grey)),
+                              style:
+                                  TextStyle(fontSize: 11, color: Colors.grey)),
                           Text(r.location,
                               style: TextStyle(
                                 fontFamily: 'monospace',
@@ -378,16 +378,16 @@ class _Test4LocalizationRepeatScreenState
                           if (r.smoothed)
                             const Padding(
                               padding: EdgeInsets.only(left: 4),
-                              child: Text('🛡️',
-                                  style: TextStyle(fontSize: 11)),
+                              child:
+                                  Text('🛡️', style: TextStyle(fontSize: 11)),
                             ),
                         ],
                       ),
                       Text(
                         '(${r.x.toStringAsFixed(1)}, ${r.y.toStringAsFixed(1)}) | '
                         '${r.bssidCount} BSSIDs, RSSI sum: ${r.rssiSum}',
-                        style: const TextStyle(
-                            fontSize: 11, color: Colors.grey),
+                        style:
+                            const TextStyle(fontSize: 11, color: Colors.grey),
                       ),
                     ],
                   ),

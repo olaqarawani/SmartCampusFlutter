@@ -23,41 +23,42 @@ class FloorConfig {
 class FloorConfigs {
   FloorConfigs._();
 
+  // All floor images re-exported at a uniform 1041×2160 (new resolution).
   static const List<FloorConfig> all = [
     FloorConfig(
       floor: 0,
       name: 'Ground Floor',
       imagePath: 'assets/maps/floor_0.png',
-      imageWidth: 347,
-      imageHeight: 720,
+      imageWidth: 1041,
+      imageHeight: 2160,
     ),
     FloorConfig(
       floor: 1,
       name: 'First Floor',
       imagePath: 'assets/maps/floor_1.png',
-      imageWidth: 347,
-      imageHeight: 718,
+      imageWidth: 1041,
+      imageHeight: 2160,
     ),
     FloorConfig(
       floor: 2,
       name: 'Second Floor',
       imagePath: 'assets/maps/floor_2.png',
-      imageWidth: 339,
-      imageHeight: 737,
+      imageWidth: 1041,
+      imageHeight: 2160,
     ),
     FloorConfig(
       floor: 3,
       name: 'Third Floor',
       imagePath: 'assets/maps/floor_3.png',
-      imageWidth: 368,
-      imageHeight: 677,
+      imageWidth: 1041,
+      imageHeight: 2160,
     ),
     FloorConfig(
       floor: 4,
       name: 'Fourth Floor',
-      imagePath: 'assets/maps/floor_4.png',
-      imageWidth: 349,
-      imageHeight: 715,
+      imagePath: 'assets/maps/floor_44.png',
+      imageWidth: 1041,
+      imageHeight: 2160,
     ),
   ];
 
@@ -77,125 +78,122 @@ class FloorConfigs {
 class RoomPixels {
   RoomPixels._();
 
-  // Floor 0 — image 347×720
+  // Floor 0 — image 1041×2160 (new). Source: Pixel_Coordinates docx.
   static const Map<String, (double, double)> floor0 = {
-    '109': (227, 234),     // الباب الأول
-    '109_d2': (227, 181),  // الباب الثاني
-    '110': (249, 212),
-    '108': (249, 276),
-    '106': (249, 294),
-    '107': (226, 338),
-    '115': (146, 409),
-    '117': (119, 409),
-    '119': (94, 409),
-    '121': (72, 409),
-    '114': (133, 381),
-    '116': (107, 379),
-    '103': (67, 394),
-    '118': (44, 394),
+    '109': (674, 660),     // الباب الأول
+    '109_d2': (680, 960),  // الباب الثاني (file lists '109' twice → 2 doors)
+    '110': (721, 751),
+    '108': (714, 936),
+    '106': (719, 989),     // file lists '106' twice (≈same point); duplicate ignored
+    '107': (659, 1110),
+    '115': (449, 1314),
+    '117': (375, 1315),
+    '119': (300, 1315),
+    '121': (227, 1321),
+    '114': (369, 1274),
+    '116': (301, 1276),
+    '113': (234, 1270),    // ⚠ file says '113' where the OLD map had '103'
+    '118': (163, 1270),
     // Landmarks
-    'SecondaryStairs': (247, 155),
-    'Bathroom': (224, 167),
-    'MainStairs': (268, 372),
-    'Elevator': (293, 401),
-    'EmergencyStairs': (33, 394),
+    'SecondaryStairs': (716, 582),
+    'Bathroom': (666, 614),
+    'MainStairs': (781, 1203),
+    'Elevator': (861, 1300),
+    'EmergencyStairs': (97, 1281),
   };
 
-  // Floor 1 — image 347×718
+  // Floor 1 — image 1041×2160 (new). Source: Pixel_Coordinates docx.
   static const Map<String, (double, double)> floor1 = {
-    '207': (234, 269),
-    '206': (256, 261),
-    '204': (256, 328),
-    '205': (234, 336),
-    '202': (258, 345),
-    '203': (235, 396),
-    '215': (144, 466),
-    '214': (143, 450),
-    '216': (131, 449),
-    '217': (118, 467),
-    '219': (106, 466),
-    '218': (92, 450),
-    '220': (79, 450),
-    '221': (64, 467),
-    '222': (55, 451),
-    // Landmarks
-    'SecondaryStairs': (258, 199),
-    'Bathroom': (235, 213),
-    'MainStairs': (276, 428),
-    'Elevator': (305, 463),
-    'EmergencyStairs': (32, 449),
+    '207': (701, 779),
+    '206': (761, 754),
+    '204': (761, 956),
+    '205': (701, 993),
+    '202': (761, 1032),
+    '203': (701, 1171),
+    '214': (433, 1341),
+    '216': (361, 1341),
+    '218': (289, 1341),
+    '220': (219, 1341),
+    '222': (143, 1341),
+    '215': (449, 1399),
+    '217': (375, 1399),
+    '219': (301, 1399),
+    '221': (229, 1399),
+    // Landmarks (⚠ no Bathroom/WC provided for this floor)
+    'SecondaryStairs': (761, 564),
+    'MainStairs': (829, 1255),
+    'Elevator': (901, 1369),
+    'EmergencyStairs': (105, 1341),
   };
 
-  // Floor 2 — image 339×737
+  // Floor 2 — image 1041×2160 (new). Source: Pixel_Coordinates docx.
   static const Map<String, (double, double)> floor2 = {
-    '307': (215, 232),
-    '306': (235, 221),
-    '305': (215, 286),
-    '304': (235, 280),
-    '302': (233, 300),
-    '303': (215, 339),
-    '314': (135, 386),
-    '316': (125, 387),
-    '318': (93, 387),
-    '320': (81, 386),
-    '322': (61, 385),
-    '321': (72, 403),
-    '319': (104, 403),
-    '317': (113, 403),
-    '315': (137, 403),
-    // Landmarks
-    'SecondaryStairs': (235, 169),
-    'Bathroom': (217, 178),
-    'MainStairs': (253, 367),
-    'Elevator': (275, 403),
-    'EmergencyStairs': (37, 386),
+    '307': (659, 750),
+    '306': (716, 730),
+    '305': (659, 940),
+    '304': (716, 933),
+    '302': (716, 1045),
+    '303': (659, 1152),
+    '314': (443, 1337),
+    '316': (377, 1337),
+    '318': (309, 1337),
+    '320': (244, 1337),
+    '322': (178, 1337),
+    '321': (238, 1385),
+    '319': (307, 1385),
+    '317': (375, 1385),
+    '315': (441, 1385),
+    // Landmarks (⚠ no Bathroom/WC provided for this floor)
+    'SecondaryStairs': (716, 547),
+    'MainStairs': (780, 1248),
+    'Elevator': (855, 1359),
+    'EmergencyStairs': (121, 1337),
   };
 
-  // Floor 3 — image 368×677
+  // Floor 3 — image 1041×2160 (new). Source: Pixel_Coordinates docx.
   static const Map<String, (double, double)> floor3 = {
-    '406': (263, 206),
-    '407': (241, 216),
-    '405': (241, 274),
-    '404': (263, 271),
-    '402': (263, 288),
-    '403': (241, 331),
-    '414': (155, 385),
-    '416': (144, 385),
-    '418': (97, 385),
-    '415': (155, 401),
-    '417.1': (144, 401),
-    '417.2': (103, 401),
-    // Landmarks
-    'SecondaryStairs': (263, 148),
-    'Bathroom': (241, 162),
-    'MainStairs': (283, 357),
-    'Elevator': (310, 393),
-    'EmergencyStairs': (51, 385),
+    '406': (742, 649),
+    '407': (690, 679),
+    '405': (694, 865),
+    '404': (741, 841),
+    '402': (742, 904),
+    '403': (687, 1038),
+    '414': (435, 1184),
+    '416': (298, 1184),
+    '418': (167, 1183),
+    '415': (457, 1237),
+    '417.1': (388, 1243),
+    '417.2': (319, 1245),
+    // Landmarks (⚠ no Bathroom/WC provided for this floor)
+    'SecondaryStairs': (737, 464),
+    'MainStairs': (800, 1115),
+    'Elevator': (872, 1220),
+    'EmergencyStairs': (111, 1192),
   };
 
-  // Floor 4 — image 349×715
+  // Floor 4 — image 1041×2160 (new, file named floor_44.png). Source: Pixel_Coordinates docx.
   static const Map<String, (double, double)> floor4 = {
-    '506': (254, 176),
-    '507': (234, 185),
-    '505': (233, 239),
-    '504': (254, 237),
-    '502': (254, 252),
-    '503': (235, 291),
-    '514': (153, 344),
-    '516': (141, 344),
-    '515': (154, 357),
-    '517': (131, 357),
-    '518': (108, 345),
-    '520': (98, 345),
-    '521': (97, 356),
-    '522': (68, 344),
-    // Landmarks
-    'WomenPrayer': (254, 120),
-    'Bathroom': (234, 131),
-    'MainStairs': (275, 324),
-    'Elevator': (297, 359),
-    'MenPrayer': (299, 398),
-    'EmergencyStairs': (53, 344),
+    '506': (745, 539),
+    '507': (696, 579),
+    '505': (699, 755),
+    '504': (743, 727),
+    '502': (741, 729),     // ⚠ ≈ same point as 504 in the file (possible mis-measure)
+    '503': (689, 912),
+    '514': (456, 1074),
+    '516': (415, 1076),
+    '515': (468, 1110),
+    '517': (400, 1116),
+    '519': (334, 1117),    // new room (not present in the old map)
+    '518': (321, 1074),
+    '520': (268, 1074),
+    '521': (265, 1113),
+    '522': (185, 1074),
+    // Landmarks (⚠ no Bathroom/WC and no SecondaryStairs on floor 4)
+    'WomenPrayer': (742, 373),  // from Pixel_Coordinates (1).docx
+    'MainStairs': (800, 996),
+    'Elevator': (874, 1215),
+    'MenPrayer': (881, 1197),   // file A labels this point "Sec"; file B's Y=119 is a typo
+    'EmergencyStairs': (135, 1076),
   };
 
   /// Get pixel position for a room on a specific floor.
@@ -213,6 +211,25 @@ class RoomPixels {
         return floor3[clean];
       case 4:
         return floor4[clean];
+      default:
+        return null;
+    }
+  }
+
+  /// All measured pixels for a floor (room/door keys → pixel). Used to find the
+  /// nearest of multiple doors for the same room (e.g. '109' vs '109_d2').
+  static Map<String, (double, double)>? allFor(int floor) {
+    switch (floor) {
+      case 0:
+        return floor0;
+      case 1:
+        return floor1;
+      case 2:
+        return floor2;
+      case 3:
+        return floor3;
+      case 4:
+        return floor4;
       default:
         return null;
     }

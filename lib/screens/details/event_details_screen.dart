@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../config/app_colors.dart';
+import '../../config/campus_buildings.dart';
 import '../../models/event.dart';
 import '../../models/room.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/events_provider.dart';
 import '../../services/api_service.dart';
+import '../../widgets/common/app_message.dart';
+import '../../widgets/common/app_hover_card.dart';
+import '../../widgets/common/detail_hero_card.dart';
+import '../../widgets/common/inline_back_button.dart';
 
 class EventDetailsScreen extends ConsumerWidget {
   final Event event;
@@ -35,152 +40,71 @@ class EventDetailsScreen extends ConsumerWidget {
     }
   }
 
-  bool get _isUpcoming {
-    try {
-      final eventDate = DateTime.parse(event.date);
-      return !eventDate.isBefore(DateTime.now());
-    } catch (_) {
-      return true;
-    }
-  }
+  bool get _isUpcoming => !event.hasEnded;
+
+  bool get _hasManualLocation =>
+      event.locationText != null && event.locationText!.trim().isNotEmpty;
+
+  bool get _canOpenOutdoorLocation =>
+      event.status == EventStatus.approved &&
+      !event.hasEnded &&
+      _hasManualLocation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          _buildHeader(context),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildStatusBadge(),
-                  if (!_isUpcoming) ...[
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InlineBackButton(
+                      onPressed: () => context.pop(),
+                    ),
+                    const SizedBox(height: 6),
+                    DetailHeroCard(
+                      title: event.title,
+                      subtitle: 'Campus Event',
+                      icon: Icons.event_available_outlined,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildStatusBadge(),
+                    if (!_isUpcoming) ...[
+                      const SizedBox(height: 16),
+                      _buildPastEventNote(),
+                    ],
                     const SizedBox(height: 16),
-                    _buildPastEventNote(),
+                    _buildInfoCard(),
+                    if (event.description != null &&
+                        event.description!.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _buildDescriptionCard(),
+                    ],
+                    if (event.roomNumber != null) ...[
+                      const SizedBox(height: 16),
+                      _buildLocationCard(),
+                    ] else if (_hasManualLocation) ...[
+                      const SizedBox(height: 16),
+                      _buildOutdoorLocationCard(),
+                    ],
+                    const SizedBox(height: 24),
+                    // Show admin actions if user is admin AND event is pending
+                    if (_shouldShowAdminActions(ref))
+                      _buildAdminActions(context, ref),
+                    if (_shouldShowAdminActions(ref))
+                      const SizedBox(height: 16),
+                    if (event.canNavigate)
+                      _buildIndoorNavigateButton(context)
+                    else if (_canOpenOutdoorLocation)
+                      _buildOutdoorNavigateButton(context),
+                    const SizedBox(height: 20),
                   ],
-                  const SizedBox(height: 16),
-                  _buildInfoCard(),
-                  if (event.description != null &&
-                      event.description!.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _buildDescriptionCard(),
-                  ],
-                  if (event.roomNumber != null) ...[
-                    const SizedBox(height: 16),
-                    _buildLocationCard(),
-                  ],
-                  const SizedBox(height: 32),
-                  // Show admin actions if user is admin AND event is pending
-                  if (_shouldShowAdminActions(ref))
-                    _buildAdminActions(context, ref),
-                  if (_shouldShowAdminActions(ref)) const SizedBox(height: 16),
-                  if (event.roomNumber != null) _buildNavigateButton(context),
-                  const SizedBox(height: 20),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 220,
-      pinned: true,
-      backgroundColor: AppColors.accent,
-      foregroundColor: AppColors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        background: event.posterUrl != null
-            ? _buildPosterImage()
-            : _buildDefaultHeader(),
-      ),
-    );
-  }
-
-  Widget _buildPosterImage() {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.network(
-          event.posterUrl!,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildDefaultHeader(),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Colors.transparent,
-                Colors.black.withValues(alpha: 0.6),
-              ],
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 20,
-          left: 20,
-          right: 20,
-          child: Text(
-            event.title,
-            style: const TextStyle(
-              color: AppColors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildDefaultHeader() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.accent, AppColors.accentDark],
-        ),
-      ),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const SizedBox(height: 40),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.event, size: 60, color: AppColors.white),
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                event.title,
-                style: const TextStyle(
-                  color: AppColors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
                 ),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -221,27 +145,14 @@ class EventDetailsScreen extends ConsumerWidget {
   }
 
   Widget _buildInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF4F9F5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.info_outline, color: AppColors.primary, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Event Details',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          const _SectionHeading(
+            icon: Icons.info_outline,
+            title: 'Event Details',
           ),
           const SizedBox(height: 16),
           _InfoRow(
@@ -255,42 +166,21 @@ class EventDetailsScreen extends ConsumerWidget {
             label: 'Time',
             value: _formatTime(event.time),
           ),
-          if (event.roomNumber != null) ...[
-            const Divider(height: 20),
-            _InfoRow(
-              icon: Icons.location_on_outlined,
-              label: 'Location',
-              value: event.locationDisplay,
-            ),
-          ],
         ],
       ),
     );
   }
 
   Widget _buildDescriptionCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFFFFBF3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.description_outlined,
-                  color: AppColors.primary, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'About This Event',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          const _SectionHeading(
+            icon: Icons.description_outlined,
+            title: 'About This Event',
+            accent: AppColors.warning,
           ),
           const SizedBox(height: 12),
           Text(
@@ -307,27 +197,15 @@ class EventDetailsScreen extends ConsumerWidget {
   }
 
   Widget _buildLocationCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF5F7FC),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
-            children: [
-              Icon(Icons.map_outlined, color: AppColors.primary, size: 20),
-              SizedBox(width: 8),
-              Text(
-                'Venue',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
+          const _SectionHeading(
+            icon: Icons.map_outlined,
+            title: 'Location',
+            accent: AppColors.info,
           ),
           const SizedBox(height: 16),
           const _InfoRow(
@@ -351,6 +229,29 @@ class EventDetailsScreen extends ConsumerWidget {
               value: event.roomNumber!,
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOutdoorLocationCard() {
+    return AppHoverCard(
+      color: const Color(0xFFF5F7FC),
+      accent: AppColors.info,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SectionHeading(
+            icon: Icons.location_on_outlined,
+            title: 'Location',
+            accent: AppColors.info,
+          ),
+          const SizedBox(height: 16),
+          _InfoRow(
+            icon: Icons.place_outlined,
+            label: 'Location',
+            value: event.locationText!.trim(),
+          ),
         ],
       ),
     );
@@ -433,6 +334,7 @@ class EventDetailsScreen extends ConsumerWidget {
     );
 
     if (notes == null) return;
+    if (!context.mounted) return;
 
     final auth = ref.read(authProvider);
     if (auth.token == null) return;
@@ -444,28 +346,15 @@ class EventDetailsScreen extends ConsumerWidget {
         adminNotes: notes.isEmpty ? null : notes,
       );
 
+      if (!context.mounted) return;
       ref.invalidate(pendingEventsProvider);
       ref.invalidate(eventsStatsProvider);
       ref.invalidate(eventsProvider);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Event approved!'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-        context.pop(); // Close details screen
-      }
+      context.pop();
+      AppMessage.success('Event approved.');
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (!context.mounted) return;
+      AppMessage.error('Failed to approve event: $e');
     }
   }
 
@@ -479,6 +368,7 @@ class EventDetailsScreen extends ConsumerWidget {
     );
 
     if (notes == null) return;
+    if (!context.mounted) return;
 
     final auth = ref.read(authProvider);
     if (auth.token == null) return;
@@ -490,27 +380,14 @@ class EventDetailsScreen extends ConsumerWidget {
         adminNotes: notes.isEmpty ? null : notes,
       );
 
+      if (!context.mounted) return;
       ref.invalidate(pendingEventsProvider);
       ref.invalidate(eventsStatsProvider);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Event rejected'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-        context.pop();
-      }
+      context.pop();
+      AppMessage.warning('Event rejected.');
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed: $e'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (!context.mounted) return;
+      AppMessage.error('Failed to reject event: $e');
     }
   }
 
@@ -554,7 +431,7 @@ class EventDetailsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildNavigateButton(BuildContext context) {
+  Widget _buildIndoorNavigateButton(BuildContext context) {
     return SizedBox(
       width: double.infinity,
       child: ElevatedButton.icon(
@@ -574,7 +451,36 @@ class EventDetailsScreen extends ConsumerWidget {
         },
         icon: const Icon(Icons.navigation),
         label: const Text(
-          'Get Directions to Event',
+          'Navigate to Location',
+          style: TextStyle(fontSize: 16),
+        ),
+        style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 18),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOutdoorNavigateButton(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: () {
+          final destination = CampusBuildings.findByText(event.locationText);
+          if (destination == null) {
+            AppMessage.info(
+              'This manual location does not have saved map coordinates yet.',
+            );
+            return;
+          }
+          context.push(
+            '/outdoor-navigation',
+            extra: <String, String?>{'toId': destination.id},
+          );
+        },
+        icon: const Icon(Icons.map_outlined),
+        label: const Text(
+          'Navigate to Location',
           style: TextStyle(fontSize: 16),
         ),
         style: ElevatedButton.styleFrom(
@@ -648,6 +554,43 @@ class _InfoRow extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Color accent;
+
+  const _SectionHeading({
+    required this.icon,
+    required this.title,
+    this.accent = AppColors.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: accent, size: 20),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

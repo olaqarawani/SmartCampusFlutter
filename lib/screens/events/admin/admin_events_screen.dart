@@ -3,10 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../config/app_colors.dart';
+import '../../../config/app_constants.dart';
 import '../../../models/event.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/events_provider.dart';
 import '../../../services/api_service.dart';
+import '../../../widgets/common/app_card.dart';
+import '../../../widgets/common/app_message.dart';
+import '../../../widgets/common/inline_back_button.dart';
 
 class AdminEventsScreen extends ConsumerWidget {
   const AdminEventsScreen({super.key});
@@ -24,29 +28,47 @@ class AdminEventsScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text('Admin Panel'),
-        actions: const [],
-      ),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async => _refresh(ref),
         child: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.screenPadding,
+                    8,
+                    AppConstants.screenPadding,
+                    4,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: InlineBackButton(onPressed: () => context.pop()),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.screenPadding,
+                  8,
+                  AppConstants.screenPadding,
+                  6,
+                ),
                 child: _AdminHeader(userName: auth.user?.fullName),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.screenPadding,
+                  6,
+                  AppConstants.screenPadding,
+                  6,
+                ),
                 child: statsAsync.when(
                   loading: () => const _StatsLoading(),
                   error: (error, _) => _StatsError(error: error.toString()),
@@ -56,13 +78,23 @@ class AdminEventsScreen extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.screenPadding,
+                  6,
+                  AppConstants.screenPadding,
+                  6,
+                ),
                 child: _QuickActions(ref: ref),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                padding: const EdgeInsets.fromLTRB(
+                  AppConstants.screenPadding,
+                  8,
+                  AppConstants.screenPadding,
+                  6,
+                ),
                 child: _SectionTitle(
                   title: 'Pending Review',
                   actionLabel: 'View all',
@@ -93,10 +125,16 @@ class AdminEventsScreen extends ConsumerWidget {
                 }
 
                 return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppConstants.screenPadding,
+                    0,
+                    AppConstants.screenPadding,
+                    16,
+                  ),
                   sliver: SliverList.separated(
                     itemCount: events.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppConstants.sectionGap),
                     itemBuilder: (context, index) {
                       return _PendingEventCard(event: events[index]);
                     },
@@ -124,50 +162,63 @@ class _AdminAccessDenied extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Admin Panel')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 76,
-                height: 76,
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: InlineBackButton(onPressed: () => context.pop()),
+            ),
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 76,
+                        height: 76,
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.12),
+                          borderRadius:
+                              BorderRadius.circular(AppConstants.cardRadius),
+                        ),
+                        child: const Icon(
+                          Icons.lock_outline,
+                          color: AppColors.error,
+                          size: 38,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Admin access required',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'This panel is only available for administrator accounts.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton.icon(
+                        onPressed: () => context.go('/home'),
+                        icon: const Icon(Icons.home_outlined),
+                        label: const Text('Back to Home'),
+                      ),
+                    ],
+                  ),
                 ),
-                child: const Icon(
-                  Icons.lock_outline,
-                  color: AppColors.error,
-                  size: 38,
-                ),
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Admin access required',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'This panel is only available for administrator accounts.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 20),
-              ElevatedButton.icon(
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.home_outlined),
-                label: const Text('Back to Home'),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -184,12 +235,9 @@ class _AdminHeader extends StatelessWidget {
     final greetingName =
         userName == null || userName!.trim().isEmpty ? 'Admin' : userName!;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(8),
-      ),
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      color: AppColors.primary,
       child: Row(
         children: [
           Container(
@@ -197,7 +245,7 @@ class _AdminHeader extends StatelessWidget {
             height: 50,
             decoration: BoxDecoration(
               color: AppColors.white.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(AppConstants.cardRadius),
             ),
             child: const Icon(
               Icons.admin_panel_settings,
@@ -313,13 +361,13 @@ class _StatsLoading extends StatelessWidget {
           runSpacing: 12,
           children: List.generate(
             4,
-            (_) => Container(
+            (_) => SizedBox(
               width: width,
               height: 92,
-              decoration: BoxDecoration(
-                color: AppColors.white,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+              child: const AppCard(
+                padding: EdgeInsets.zero,
+                radius: AppConstants.cardRadius,
+                child: SizedBox.expand(),
               ),
             ),
           ),
@@ -336,14 +384,8 @@ class _StatsError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
-      ),
       child: Row(
         children: [
           const Icon(Icons.error_outline, color: AppColors.error),
@@ -383,19 +425,13 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      child: Material(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            height: 92,
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        onTap: onTap,
+        child: SizedBox(
+          height: 92,
+          child: Padding(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border),
-            ),
             child: Row(
               children: [
                 Container(
@@ -452,12 +488,8 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           _AdminActionTile(
@@ -559,112 +591,120 @@ class _PendingEventCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Material(
-      color: AppColors.white,
-      borderRadius: BorderRadius.circular(8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () => context.push('/event', extra: event),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      event.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: () => context.push('/event', extra: event),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    event.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  _Badge(
-                    text: event.audienceLabel,
-                    color: AppColors.primary,
-                    icon: Icons.groups_outlined,
-                  ),
-                ],
-              ),
-              if (event.description != null &&
-                  event.description!.trim().isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  event.description!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
                   ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              _InfoLine(
-                icon: Icons.calendar_today_outlined,
-                text: event.dateTimeDisplay,
-              ),
-              const SizedBox(height: 5),
-              _InfoLine(
-                icon: Icons.location_on_outlined,
-                text: event.locationDisplay,
-              ),
-              if (event.creatorName != null ||
-                  event.creatorEmail != null ||
-                  event.creatorUsername != null) ...[
-                const SizedBox(height: 5),
-                _InfoLine(
-                  icon: Icons.person_outline,
-                  text: _creatorLabel(event),
+                const SizedBox(width: 10),
+                IconButton.filledTonal(
+                  tooltip: 'Edit event',
+                  onPressed: () async {
+                    await context.push('/events/edit', extra: event);
+                    ref.invalidate(pendingEventsProvider);
+                    ref.invalidate(eventsStatsProvider);
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  color: AppColors.primary,
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.10),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _Badge(
+                  text: event.audienceLabel,
+                  color: AppColors.primary,
+                  icon: Icons.groups_outlined,
                 ),
               ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _handleReject(context, ref),
-                      icon: const Icon(Icons.close, size: 18),
-                      label: const Text('Reject'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.error,
-                        side: const BorderSide(color: AppColors.error),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _handleApprove(context, ref),
-                      icon: const Icon(Icons.check, size: 18),
-                      label: const Text('Approve'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.success,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            ),
+            if (event.description != null &&
+                event.description!.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                event.description!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
             ],
-          ),
+            const SizedBox(height: 12),
+            _InfoLine(
+              icon: Icons.calendar_today_outlined,
+              text: event.dateTimeDisplay,
+            ),
+            const SizedBox(height: 5),
+            _InfoLine(
+              icon: Icons.location_on_outlined,
+              text: event.locationDisplay,
+            ),
+            if (event.creatorName != null ||
+                event.creatorEmail != null ||
+                event.creatorUsername != null) ...[
+              const SizedBox(height: 5),
+              _InfoLine(
+                icon: Icons.person_outline,
+                text: _creatorLabel(event),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _handleReject(context, ref),
+                    icon: const Icon(Icons.close, size: 18),
+                    label: const Text('Reject'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: const BorderSide(color: AppColors.error),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppConstants.cardRadius),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _handleApprove(context, ref),
+                    icon: const Icon(Icons.check, size: 18),
+                    label: const Text('Approve'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.success,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.circular(AppConstants.cardRadius),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -734,27 +774,14 @@ class _PendingEventCard extends ConsumerWidget {
 
     try {
       await action(token);
+      if (!context.mounted) return;
       ref.invalidate(pendingEventsProvider);
       ref.invalidate(eventsStatsProvider);
       ref.invalidate(eventsProvider);
-
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(successMessage),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
+      AppMessage.success(successMessage);
     } catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed: $error'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (!context.mounted) return;
+      AppMessage.error('Failed: $error');
     }
   }
 

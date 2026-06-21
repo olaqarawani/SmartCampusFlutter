@@ -265,4 +265,43 @@ class CampusBuildings {
   ];
 
   static CampusBuilding byId(String id) => all.firstWhere((b) => b.id == id);
+
+  static CampusBuilding? findByText(String? value) {
+    final query = _normalize(value);
+    if (query.isEmpty) return null;
+
+    const aliases = <String, String>{
+      'najad zani': 'najjad_zani',
+      'najjad zani': 'najjad_zani',
+      'it building': 'masri',
+      'masri building': 'masri',
+    };
+    final aliasId = aliases[query];
+    if (aliasId != null) return byId(aliasId);
+
+    for (final building in all) {
+      final candidates = <String?>[
+        building.id.replaceAll('_', ' '),
+        building.nameEn,
+        building.nameAr,
+        building.description,
+      ];
+      for (final candidate in candidates) {
+        final normalized = _normalize(candidate);
+        if (normalized.isNotEmpty &&
+            (query == normalized ||
+                query.contains(normalized) ||
+                normalized.contains(query))) {
+          return building;
+        }
+      }
+    }
+    return null;
+  }
+
+  static String _normalize(String? value) => (value ?? '')
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
 }

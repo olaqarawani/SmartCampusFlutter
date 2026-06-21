@@ -12,12 +12,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
+import '../../config/app_constants.dart';
 import '../../config/floor_config.dart';
 import '../../models/room.dart';
 import '../../models/professor.dart';
 import '../../models/search_result.dart';
 import '../../services/api_service.dart';
 import '../../widgets/map/floor_map_view.dart';
+import '../../widgets/common/gradient_button.dart';
+import '../../widgets/common/app_message.dart';
+import '../../widgets/common/app_card.dart';
 
 class FloorsScreen extends ConsumerStatefulWidget {
   const FloorsScreen({super.key});
@@ -83,9 +87,7 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
         prof.x == null ||
         prof.y == null ||
         prof.floor == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Professor office not available')),
-      );
+      AppMessage.warning('Professor office location is not available.');
       return;
     }
     // نبني Room من الـ professor
@@ -103,12 +105,7 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
 
   void _onStart() {
     if (_selectedDestination == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select a destination first'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+      AppMessage.warning('Please select a destination first.');
       return;
     }
     context.push('/navigate', extra: _selectedDestination!);
@@ -119,6 +116,7 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
             // ─── Search bar ───
@@ -144,60 +142,79 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
   // ═══════════════════════════════════════════════════
   Widget _buildSearchBar() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppConstants.screenPadding,
+        4,
+        AppConstants.screenPadding,
+        8,
+      ),
       color: AppColors.background,
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            const Padding(
-              padding: EdgeInsets.only(left: 16),
-              child:
-                  Icon(Icons.search, color: AppColors.textSecondary, size: 22),
-            ),
-            Expanded(
-              child: TextField(
-                controller: _searchController,
-                onChanged: _onSearch,
-                onTap: () {
-                  if (_searchController.text.isNotEmpty) {
-                    setState(() => _showResultsList = true);
-                  }
-                },
-                decoration: const InputDecoration(
-                  hintText: 'Search destination (room, professor)...',
-                  hintStyle:
-                      TextStyle(color: AppColors.textLight, fontSize: 14),
-                  border: InputBorder.none,
-                  contentPadding:
-                      EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        color: AppColors.white,
+        radius: 22,
+        shadow: AppColors.e2,
+        child: SizedBox(
+          height: 56,
+          child: Row(
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 16),
+                child: Icon(
+                  Icons.search,
+                  color: AppColors.textLight,
+                  size: 25,
                 ),
               ),
-            ),
-            if (_searchController.text.isNotEmpty)
-              IconButton(
-                icon: const Icon(Icons.close,
-                    color: AppColors.textSecondary, size: 20),
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {
-                    _searchResults = [];
-                    _showResultsList = false;
-                    _selectedDestination = null;
-                  });
-                },
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearch,
+                  onTap: () {
+                    if (_searchController.text.isNotEmpty) {
+                      setState(() => _showResultsList = true);
+                    }
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Search destination (room, professor)...',
+                    hintStyle:
+                        TextStyle(color: AppColors.textLight, fontSize: 15),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 14, vertical: 17),
+                  ),
+                ),
               ),
-          ],
+              if (_searchController.text.isNotEmpty)
+                IconButton(
+                  icon: const Icon(
+                    Icons.close,
+                    color: AppColors.textSecondary,
+                    size: 21,
+                  ),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchResults = [];
+                      _showResultsList = false;
+                      _selectedDestination = null;
+                    });
+                  },
+                )
+              else
+                const Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Icon(
+                    Icons.tune,
+                    color: AppColors.textSecondary,
+                    size: 22,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -270,8 +287,8 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
   // ═══════════════════════════════════════════════════
   Widget _buildFloorTabs() {
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: 5,
@@ -312,12 +329,16 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
       destY = _selectedDestination!.y;
     }
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+    return ColoredBox(
+      color: AppColors.floorMapBackground,
       child: FloorMapView(
         floorConfig: cfg,
         destX: destX,
         destY: destY,
+        showControls: false,
+        fit: BoxFit.cover,
+        minScale: 0.8,
+        allowRotation: false,
       ),
     );
   }
@@ -327,22 +348,30 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
   // ═══════════════════════════════════════════════════
   Widget _buildStartBar() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+      decoration: const BoxDecoration(
         color: AppColors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
+            color: Color(0x14233A2E),
+            blurRadius: 16,
+            offset: Offset(0, -4),
           ),
         ],
       ),
       child: Row(
         children: [
-          const Icon(Icons.location_on, color: AppColors.accent, size: 22),
-          const SizedBox(width: 8),
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.destMarker.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.location_on,
+                color: AppColors.destMarker, size: 22),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,13 +379,16 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
                 Text(
                   _roomLabel(_selectedDestination!),
                   style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppColors.ink,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   '${_selectedDestination!.name} • Floor ${_selectedDestination!.floor}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -365,16 +397,14 @@ class _FloorsScreenState extends ConsumerState<FloorsScreen> {
               ],
             ),
           ),
-          ElevatedButton.icon(
-            onPressed: _onStart,
-            icon: const Icon(Icons.navigation, size: 18),
-            label: const Text('Start'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accent,
-              foregroundColor: AppColors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30)),
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 128,
+            child: GradientButton(
+              label: 'Start',
+              icon: Icons.navigation,
+              height: 48,
+              onPressed: _onStart,
             ),
           ),
         ],

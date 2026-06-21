@@ -11,6 +11,7 @@ import '../../config/campus_buildings.dart';
 import '../../models/campus_building.dart';
 import '../../providers/outdoor_navigation_provider.dart';
 import '../../services/osrm_service.dart';
+import '../../widgets/common/app_card.dart';
 import '../../widgets/common/birzeit_logo_mark.dart';
 
 class OutdoorNavigationScreen extends ConsumerStatefulWidget {
@@ -44,6 +45,12 @@ class _OutdoorNavigationScreenState
     }
     if (widget.toId != null) {
       _to = CampusBuildings.all.where((b) => b.id == widget.toId).firstOrNull;
+    }
+    if (_to != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _mapController.move(_to!.location, 18);
+      });
     }
   }
 
@@ -182,6 +189,7 @@ class _OutdoorNavigationScreenState
 
   @override
   Widget build(BuildContext context) {
+    final safeTop = MediaQuery.paddingOf(context).top;
     final bothSelected = _from != null && _to != null;
     final routeAsync = bothSelected
         ? ref.watch(
@@ -193,120 +201,105 @@ class _OutdoorNavigationScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      extendBodyBehindAppBar: true,
       body: Stack(
         children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: const MapOptions(
-              initialCenter: CampusBuildings.campusCenter,
-              initialZoom: 17,
-              minZoom: 14,
-              maxZoom: 19,
-            ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'edu.birzeit.smart_campus_app',
+          Positioned.fill(
+            child: FlutterMap(
+              mapController: _mapController,
+              options: const MapOptions(
+                initialCenter: CampusBuildings.campusCenter,
+                initialZoom: 17,
+                minZoom: 14,
+                maxZoom: 19,
               ),
-              if (routeAsync?.valueOrNull != null)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: routeAsync!.value!.polyline,
-                      color: AppColors.accent,
-                      strokeWidth: 5,
-                      pattern: StrokePattern.dashed(
-                        segments: const [10, 8],
-                        patternFit: PatternFit.none,
-                      ),
-                    ),
-                  ],
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'edu.birzeit.smart_campus_app',
                 ),
-              MarkerLayer(
-                markers: [
-                  if (_currentLatLng != null)
-                    Marker(
-                      point: _currentLatLng!,
-                      width: 34,
-                      height: 34,
-                      alignment: Alignment.center,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.2),
-                          shape: BoxShape.circle,
+                if (routeAsync?.valueOrNull != null)
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: routeAsync!.value!.polyline,
+                        color: AppColors.accent,
+                        strokeWidth: 5,
+                        pattern: StrokePattern.dashed(
+                          segments: const [10, 8],
+                          patternFit: PatternFit.none,
                         ),
+                      ),
+                    ],
+                  ),
+                MarkerLayer(
+                  markers: [
+                    if (_currentLatLng != null)
+                      Marker(
+                        point: _currentLatLng!,
+                        width: 34,
+                        height: 34,
                         alignment: Alignment.center,
                         child: Container(
-                          width: 16,
-                          height: 16,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
-                            border: Border.fromBorderSide(
-                              BorderSide(color: Colors.white, width: 3),
+                          ),
+                          alignment: Alignment.center,
+                          child: Container(
+                            width: 16,
+                            height: 16,
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(
+                                BorderSide(
+                                  color: Colors.white,
+                                  width: 3,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  if (_from != null)
-                    Marker(
-                      point: _from!.location,
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      child: const _MapPin(
-                        icon: Icons.trip_origin,
-                        color: AppColors.accent,
+                    if (_from != null)
+                      Marker(
+                        point: _from!.location,
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        child: const _MapPin(
+                          icon: Icons.trip_origin,
+                          color: AppColors.accent,
+                        ),
                       ),
-                    ),
-                  if (_to != null)
-                    Marker(
-                      point: _to!.location,
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.topCenter,
-                      child: const _MapPin(
-                        icon: Icons.location_on,
-                        color: AppColors.error,
+                    if (_to != null)
+                      Marker(
+                        point: _to!.location,
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.topCenter,
+                        child: const _MapPin(
+                          icon: Icons.location_on,
+                          color: AppColors.error,
+                        ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Row(
-                children: [
-                  _CircleButton(
-                    icon: Icons.arrow_back,
-                    onTap: () => Navigator.of(context).maybePop(),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Outdoor Navigation',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const BirzeitLogoMark(),
-                ],
-              ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _TransparentMapHeader(
+              onBack: () => Navigator.of(context).maybePop(),
             ),
           ),
           Positioned(
             left: 12,
             right: 12,
-            top: MediaQuery.paddingOf(context).top + 58,
+            top: safeTop + 68,
             child: _buildRouteSelector(),
           ),
           if (routeAsync != null)
@@ -336,20 +329,9 @@ class _OutdoorNavigationScreenState
   }
 
   Widget _buildRouteSelector() {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      shadow: AppColors.e2,
       child: Column(
         children: [
           Row(
@@ -432,7 +414,7 @@ class _OutdoorNavigationScreenState
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: AppColors.background,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Column(
@@ -474,26 +456,75 @@ class _OutdoorNavigationScreenState
   }
 }
 
-class _CircleButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
+class _TransparentMapHeader extends StatelessWidget {
+  final VoidCallback onBack;
 
-  const _CircleButton({required this.icon, required this.onTap});
+  const _TransparentMapHeader({required this.onBack});
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.white,
-      shape: const CircleBorder(),
-      elevation: 4,
-      shadowColor: Colors.black26,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(icon, color: AppColors.textPrimary),
+    return SafeArea(
+      bottom: false,
+      child: SizedBox(
+        height: 60,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 56),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Smart Campus Navigator',
+                      maxLines: 1,
+                      style: Theme.of(context)
+                          .appBarTheme
+                          .titleTextStyle
+                          ?.copyWith(
+                        shadows: const [
+                          Shadow(
+                            color: Colors.white,
+                            blurRadius: 5,
+                          ),
+                          Shadow(
+                            color: Colors.white,
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                child: IconButton(
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: AppColors.primaryDark,
+                    size: 28,
+                    shadows: [
+                      Shadow(color: Colors.white, blurRadius: 5),
+                      Shadow(color: Colors.white, blurRadius: 10),
+                    ],
+                  ),
+                ),
+              ),
+              const Positioned(
+                right: 0,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: BirzeitLogoMark(),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

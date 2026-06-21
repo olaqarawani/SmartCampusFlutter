@@ -6,6 +6,7 @@ import '../models/professor.dart';
 import '../models/search_result.dart';
 import '../models/event.dart';
 import '../models/navigation_path.dart';
+import '../config/map_calibration.dart';
 
 class ApiService {
   late final Dio _dio;
@@ -60,7 +61,7 @@ class ApiService {
   // ============================================
   Future<List<SearchResult>> search(String query, {String? category}) async {
     final cleanQuery = query.trim();
-    final cleanCategory = category?.trim();
+    final cleanCategory = category?.trim().toLowerCase();
 
     if (cleanQuery.isEmpty &&
         (cleanCategory == null || cleanCategory.isEmpty)) {
@@ -68,6 +69,20 @@ class ApiService {
     }
 
     try {
+      if (cleanQuery.isEmpty) {
+        if (cleanCategory == 'professor') {
+          final professors = await getProfessors();
+          return professors.map(SearchResult.professor).toList();
+        }
+
+        final rooms = await getRooms();
+        return rooms
+            .where((room) => _roomMatchesCategory(room, cleanCategory))
+            .where((room) => room.type.toLowerCase() != 'bathroom')
+            .map(SearchResult.room)
+            .toList();
+      }
+
       final response = await _dio.get(
         '/search',
         queryParameters: {
@@ -93,10 +108,59 @@ class ApiService {
         }
       }
 
-      return results;
+      return results.where((result) {
+        if (result.type == SearchResultType.room &&
+            result.room!.type.toLowerCase() == 'bathroom') {
+          return false;
+        }
+        return _matchesCategory(result, cleanCategory) &&
+            _matchesQuery(result, cleanQuery);
+      }).toList();
     } on DioException catch (e) {
       throw _handleError(e);
     }
+  }
+
+  bool _matchesCategory(SearchResult result, String? category) {
+    if (category == null || category.isEmpty) return true;
+    if (category == 'professor') {
+      return result.type == SearchResultType.professor;
+    }
+    return result.type == SearchResultType.room &&
+        _roomMatchesCategory(result.room!, category);
+  }
+
+  bool _roomMatchesCategory(Room room, String? category) {
+    if (category == null || category.isEmpty) return true;
+    return room.type.trim().toLowerCase() == category;
+  }
+
+  bool _matchesQuery(SearchResult result, String query) {
+    final terms = query
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty);
+
+    final searchable = result.type == SearchResultType.room
+        ? [
+            result.room!.name,
+            result.room!.roomNumber ?? '',
+            result.room!.type,
+            result.room!.description ?? '',
+            'floor ${result.room!.floor}',
+          ].join(' ').toLowerCase()
+        : [
+            result.professor!.nameEn,
+            result.professor!.nameAr,
+            result.professor!.department ?? '',
+            result.professor!.email ?? '',
+            result.professor!.roomNumber ?? '',
+            result.professor!.floor == null
+                ? ''
+                : 'floor ${result.professor!.floor}',
+          ].join(' ').toLowerCase();
+
+    return terms.every(searchable.contains);
   }
 
   // ============================================
@@ -193,9 +257,44 @@ class ApiService {
           'description': description,
           'date': date,
           'time': time,
-          if (locationRoomId != null) 'location_room_id': locationRoomId,
-          if (locationText != null && locationText.trim().isNotEmpty)
-            'location_text': locationText.trim(),
+          'location_room_id': locationRoomId,
+          'location_text': locationText?.trim(),
+          'target_audience': targetAudience,
+          if (posterUrl != null) 'poster_url': posterUrl,
+        },
+        options: _authOptions(token),
+      );
+      return response.data as Map<String, dynamic>;
+    } on DioException catch (e) {
+      throw _handleEventError(e);
+    }
+  }
+
+  // ============================================
+  // Update an event (owner or admin)
+  // ============================================
+  Future<Map<String, dynamic>> updateEvent({
+    required String token,
+    required int eventId,
+    required String title,
+    String? description,
+    required String date,
+    required String time,
+    int? locationRoomId,
+    String? locationText,
+    required String targetAudience,
+    String? posterUrl,
+  }) async {
+    try {
+      final response = await _dio.put(
+        '/events/$eventId',
+        data: {
+          'title': title,
+          'description': description,
+          'date': date,
+          'time': time,
+          'location_room_id': locationRoomId,
+          'location_text': locationText?.trim(),
           'target_audience': targetAudience,
           if (posterUrl != null) 'poster_url': posterUrl,
         },
@@ -413,7 +512,22 @@ class ApiService {
         },
       );
 
-      return NavigationPath.fromJson(response.data as Map<String, dynamic>);
+      final raw =
+          NavigationPath.fromJson(response.data as Map<String, dynamic>);
+      // Bridge server (old-space) route pixels onto the new image space so the
+      // drawn route aligns with the new maps + room anchors.
+      return NavigationPath(
+        success: raw.success,
+        distance: raw.distance,
+        steps: raw.steps,
+        instructions: raw.instructions,
+        error: raw.error,
+        path: raw.path.map((p) {
+          final np = MapCalibration.oldPixelToNew(p.x, p.y, p.floor);
+          return PathPoint(
+              x: np.$1, y: np.$2, floor: p.floor, type: p.type, label: p.label);
+        }).toList(),
+      );
     } on DioException catch (e) {
       // For 400/404 errors, show the actual error message from the server
       if (e.response != null) {

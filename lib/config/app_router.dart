@@ -67,8 +67,8 @@ class AppRouter {
       GoRoute(
         path: '/reset-password',
         builder: (context, state) {
-          final token = (state.extra as String?) ?? '';
-          return ResetPasswordScreen(prefilledToken: token);
+          final token = state.uri.queryParameters['token'] ?? '';
+          return ResetPasswordScreen(token: token);
         },
       ),
       GoRoute(
@@ -122,6 +122,13 @@ class AppRouter {
       GoRoute(
         path: '/events/create',
         builder: (context, state) => const CreateEventScreen(),
+      ),
+      GoRoute(
+        path: '/events/edit',
+        builder: (context, state) {
+          final event = state.extra as Event;
+          return CreateEventScreen(event: event);
+        },
       ),
       GoRoute(
         path: '/events/my',

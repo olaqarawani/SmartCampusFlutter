@@ -93,7 +93,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String password,
     required String fullName,
     String? studentId,
-    required String userType,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
 
@@ -104,7 +103,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password: password,
         fullName: fullName,
         studentId: studentId,
-        userType: userType,
       );
       state = state.copyWith(isLoading: false);
       return result;
@@ -118,11 +116,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   // Google Sign-In
-  Future<bool> signInWithGoogle({String userType = 'guest'}) async {
+  Future<bool> signInWithGoogle() async {
     state = state.copyWith(isLoading: true, clearError: true);
 
     try {
-      final result = await _authService.signInWithGoogle(userType: userType);
+      final result = await _authService.signInWithGoogle();
 
       if (result == null) {
         // User cancelled

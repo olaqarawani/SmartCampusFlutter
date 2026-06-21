@@ -22,6 +22,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:wifi_scan/wifi_scan.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../../widgets/common/app_header.dart';
 
 class _FreshScanEvent {
   final int scanIndex;
@@ -206,8 +207,8 @@ class _Test6WifiCachePeriodScreenState
           : now.difference(_lastFreshTime!).inMilliseconds / 1000.0;
       _freshEvents.insert(
           0,
-          _FreshScanEvent(_scanIndex, now, secondsSincePrev, map.length,
-              rssiSum));
+          _FreshScanEvent(
+              _scanIndex, now, secondsSincePrev, map.length, rssiSum));
       if (_freshEvents.length > 30) _freshEvents.removeLast();
       _lastFreshTime = now;
       setState(() => _status =
@@ -254,8 +255,12 @@ class _Test6WifiCachePeriodScreenState
     if (_freshEvents.length < 3) return 'Need more fresh scans to diagnose';
 
     final avg = _avgRefreshPeriod;
-    if (avg < 5) return '🟢 EXCELLENT — fresh data every ${avg.toStringAsFixed(1)}s';
-    if (avg < 15) return '🟢 GOOD — fresh data every ${avg.toStringAsFixed(1)}s';
+    if (avg < 5) {
+      return '🟢 EXCELLENT — fresh data every ${avg.toStringAsFixed(1)}s';
+    }
+    if (avg < 15) {
+      return '🟢 GOOD — fresh data every ${avg.toStringAsFixed(1)}s';
+    }
     if (avg < 35) {
       return '🟡 ANDROID THROTTLING — fresh data every ${avg.toStringAsFixed(0)}s '
           '(typical for Android 9+)';
@@ -271,10 +276,8 @@ class _Test6WifiCachePeriodScreenState
         : DateTime.now().difference(_startTime!).inSeconds;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test 6: WiFi Cache Period'),
-        backgroundColor: Colors.cyan.shade700,
-      ),
+      appBar: const AppHeader(
+          title: 'Test 6: WiFi Cache Period', showBackButton: true),
       body: Column(
         children: [
           // Header
@@ -447,8 +450,8 @@ class _Test6WifiCachePeriodScreenState
         children: [
           Text(label, style: const TextStyle(fontSize: 11)),
           Text(value > 0 ? '${value.toStringAsFixed(1)}s' : '—',
-              style: const TextStyle(
-                  fontSize: 16, fontWeight: FontWeight.bold)),
+              style:
+                  const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         ],
       );
 }

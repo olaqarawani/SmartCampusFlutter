@@ -3,11 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../config/app_colors.dart';
 import '../../providers/auth_provider.dart';
+import '../../widgets/common/app_header.dart';
+import '../../widgets/common/app_message.dart';
+import 'auth_navigation.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
-  final String prefilledToken;
+  final String token;
 
-  const ResetPasswordScreen({super.key, this.prefilledToken = ''});
+  const ResetPasswordScreen({super.key, required this.token});
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -16,21 +19,13 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _tokenController;
   final _newPasswordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _obscure1 = true;
   bool _obscure2 = true;
 
   @override
-  void initState() {
-    super.initState();
-    _tokenController = TextEditingController(text: widget.prefilledToken);
-  }
-
-  @override
   void dispose() {
-    _tokenController.dispose();
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
@@ -40,59 +35,60 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     final success = await ref.read(authProvider.notifier).resetPassword(
-          _tokenController.text.trim(),
+          widget.token,
           _newPasswordController.text,
         );
 
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset successfully! Please sign in.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-      // Go back to login
       context.go('/login');
+      AppMessage.success('Password reset successfully. Please sign in.');
+    } else {
+      AppMessage.error(
+        ref.read(authProvider).error ?? 'Unable to reset the password.',
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final hasValidLink = widget.token.trim().isNotEmpty;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.pop(),
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) returnToLogin(context);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppHeader(
+          title: 'Reset Password',
+          showBackButton: true,
+          onBack: () => returnToLogin(context),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 20),
-                _buildHeader(),
-                const SizedBox(height: 32),
-                _buildTokenField(),
-                const SizedBox(height: 14),
-                _buildNewPasswordField(),
-                const SizedBox(height: 14),
-                _buildConfirmPasswordField(),
-                const SizedBox(height: 16),
-                if (authState.error != null) _buildError(authState.error!),
-                const SizedBox(height: 16),
-                _buildSubmitButton(authState.isLoading),
-              ],
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 20),
+                  _buildHeader(),
+                  const SizedBox(height: 32),
+                  if (hasValidLink) ...[
+                    _buildNewPasswordField(),
+                    const SizedBox(height: 14),
+                    _buildConfirmPasswordField(),
+                    const SizedBox(height: 16),
+                    _buildSubmitButton(authState.isLoading),
+                  ] else
+                    _buildInvalidLink(),
+                ],
+              ),
             ),
           ),
         ),
@@ -115,7 +111,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ),
         SizedBox(height: 8),
         Text(
-          'Enter the token from your email\nand set a new password',
+          'Choose a new password for your account',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 14,
@@ -127,19 +123,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     );
   }
 
-  Widget _buildTokenField() {
-    return TextFormField(
-      controller: _tokenController,
-      decoration: const InputDecoration(
-        hintText: 'Reset Token (from email)',
-        prefixIcon: Icon(Icons.vpn_key_outlined, color: AppColors.primary),
-      ),
-      validator: (value) {
-        if (value == null || value.trim().isEmpty) {
-          return 'Please enter the reset token';
-        }
-        return null;
-      },
+  Widget _buildInvalidLink() {
+    return Column(
+      children: [
+        const Text(
+          'This password reset link is invalid or incomplete.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.error, fontSize: 15),
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          onPressed: () => context.go('/forgot-password'),
+          child: const Text('Request a new reset link'),
+        ),
+      ],
     );
   }
 
@@ -188,29 +185,6 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         }
         return null;
       },
-    );
-  }
-
-  Widget _buildError(String error) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.error_outline, color: AppColors.error, size: 20),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(color: AppColors.error, fontSize: 13),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

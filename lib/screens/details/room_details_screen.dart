@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../config/app_colors.dart';
 import '../../models/room.dart';
 import 'package:go_router/go_router.dart';
+import '../../widgets/common/app_header.dart';
+import '../../widgets/common/app_hover_card.dart';
+import '../../widgets/common/detail_hero_card.dart';
 
 class RoomDetailsScreen extends StatelessWidget {
   final Room room;
@@ -12,15 +15,21 @@ class RoomDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      appBar: const AppHeader(title: 'Room Details', showBackButton: true),
       body: CustomScrollView(
         slivers: [
-          _buildHeader(context),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  DetailHeroCard(
+                    title: room.name,
+                    subtitle: room.typeLabel,
+                    icon: Icons.school_outlined,
+                  ),
+                  const SizedBox(height: 16),
                   _buildInfoCard(),
                   const SizedBox(height: 16),
                   _buildLocationCard(),
@@ -29,7 +38,7 @@ class RoomDetailsScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildDescriptionCard(),
                   ],
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
                   _buildNavigateButton(context),
                   const SizedBox(height: 20),
                 ],
@@ -41,75 +50,10 @@ class RoomDetailsScreen extends StatelessWidget {
     );
   }
 
-  // ===== Header with big icon =====
-  Widget _buildHeader(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 200,
-      pinned: true,
-      backgroundColor: AppColors.primary,
-      foregroundColor: AppColors.white,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back_ios_new_rounded),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.primary, AppColors.primaryDark],
-            ),
-          ),
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const SizedBox(height: 30),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _getIconForType(room.type),
-                    size: 60,
-                    color: AppColors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  room.name,
-                  style: const TextStyle(
-                    color: AppColors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   // ===== Quick info card =====
   Widget _buildInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF4F9F5),
       child: Row(
         children: [
           Expanded(
@@ -152,19 +96,9 @@ class RoomDetailsScreen extends StatelessWidget {
 
   // ===== Location coordinates card =====
   Widget _buildLocationCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFF5F7FC),
+      accent: AppColors.info,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -202,12 +136,9 @@ class RoomDetailsScreen extends StatelessWidget {
 
   // ===== Description card (if available) =====
   Widget _buildDescriptionCard() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppHoverCard(
+      color: const Color(0xFFFFFBF3),
+      accent: AppColors.warning,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -253,21 +184,6 @@ class RoomDetailsScreen extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  IconData _getIconForType(String type) {
-    switch (type) {
-      case 'office':
-        return Icons.business_center_outlined;
-      case 'lab':
-        return Icons.computer_outlined;
-      case 'classroom':
-        return Icons.school_outlined;
-      case 'bathroom':
-        return Icons.wc_outlined;
-      default:
-        return Icons.meeting_room_outlined;
-    }
   }
 }
 
